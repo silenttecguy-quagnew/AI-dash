@@ -587,9 +587,9 @@ if AUTOREFRESH_LIB:
     # Heartbeat every 2 mins to keep Streamlit Cloud session alive
     st_autorefresh(interval=120000, key="heartbeat")
 
-for k, v in [("online",False),("online_ts",0),("weather",None),("weather_ts",0),
-             ("authenticated",False),("saved_points",[]), ("chat_counter", 0),
-             ("tb_goal_draft", ""), ("tb_context_draft", ""), ("tb_vars_draft", "")]:
+for k, v in [("authenticated",False),("saved_points",[]), ("chat_counter", 0),
+             ("tb_goal_draft", ""), ("tb_context_draft", ""), ("tb_vars_draft", ""),
+             ("online_ts", 0), ("weather_ts", 0), ("online", False), ("weather", None)]:
     if k not in st.session_state: st.session_state[k] = v
 
 # ── LOGIN ─────────────────────────────────────────────────────────────────────
@@ -642,12 +642,12 @@ if "tb_vars_draft" not in st.session_state or not st.session_state.tb_vars_draft
     st.session_state.tb_vars_draft = drafts.get("tb_vars", "")
 
 # ── Online / weather cache ────────────────────────────────────────────────────
-if time.time() - st.session_state.online_ts > 60:
+if not hasattr(st.session_state, 'online_ts') or time.time() - st.session_state.online_ts > 60:
     st.session_state.online = check_online()
     st.session_state.online_ts = time.time()
 online = st.session_state.online
 
-if time.time() - st.session_state.weather_ts > 600:
+if not hasattr(st.session_state, 'weather_ts') or time.time() - st.session_state.weather_ts > 600:
     st.session_state.weather = get_weather(S.get("weather_city","Sydney"), S.get("weather_key",""))
     st.session_state.weather_ts = time.time()
 weather = st.session_state.weather
