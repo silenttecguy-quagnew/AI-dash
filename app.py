@@ -2421,3 +2421,22 @@ with tabs[14]:
             jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
         if st.button("🗑️ Clear Chat History", key="clear_chat"):
             st.session_state["chat_history"] = []; st.success("Chat cleared")
+st.header("Agent Control Panel")
+
+task = st.text_input("Enter a task for the agent")
+
+if st.button("Run Agent"):
+    with st.spinner("Agent is working..."):
+        result = run_agent(task)
+
+    if result["success"]:
+        st.success("Agent completed the task")
+    else:
+        st.error("Agent failed")
+
+    st.subheader("Output")
+    st.code(result["output"] or "No output")
+
+    if result["error"]:
+        st.subheader("Errors")
+        st.code(result["error"])
