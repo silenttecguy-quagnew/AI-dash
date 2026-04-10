@@ -4,3 +4,4 @@ __pycache__/
 .env
 data/chat.json
 data/audit.json
+streamlit.log
