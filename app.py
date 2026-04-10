@@ -7,6 +7,7 @@ import streamlit as st
 import json, os, re, time, socket
 from datetime import datetime
 from pathlib import Path
+from agent_bridge import run_agent
 
 try:
     import openai; OPENAI_LIB = True
@@ -55,6 +56,7 @@ IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+PRODUCTS_FILE = DATA/"products.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -1009,6 +1011,29 @@ with tabs[2]:
             if t.get("result"):
                 with st.expander("View result"):
                     st.text(t["result"])
+
+    st.markdown("---")
+    st.markdown("### 🛠️ Agent Control Panel")
+    task_acp = st.text_input("Enter a task for the node-agent", key="task_acp")
+
+    if st.button("Run Node Agent", key="run_node_agent"):
+        if task_acp.strip():
+            with st.spinner("Agent is working..."):
+                result_acp = run_agent(task_acp)
+
+            if result_acp["success"]:
+                st.success("Agent completed the task")
+            else:
+                st.error("Agent failed")
+
+            st.subheader("Output")
+            st.code(result_acp["output"] or "No output")
+
+            if result_acp["error"]:
+                st.subheader("Errors")
+                st.code(result_acp["error"])
+        else:
+            st.warning("Please enter a task.")
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 3 — AVATAR BUILDER (full pipeline + folder)
@@ -2420,23 +2445,4 @@ with tabs[14]:
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
             jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
         if st.button("🗑️ Clear Chat History", key="clear_chat"):
-            st.session_state["chat_history"] = []; st.success("Chat cleared")
-st.header("Agent Control Panel")
-
-task = st.text_input("Enter a task for the agent")
-
-if st.button("Run Agent"):
-    with st.spinner("Agent is working..."):
-        result = run_agent(task)
-
-    if result["success"]:
-        st.success("Agent completed the task")
-    else:
-        st.error("Agent failed")
-
-    st.subheader("Output")
-    st.code(result["output"] or "No output")
-
-    if result["error"]:
-        st.subheader("Errors")
-        st.code(result["error"])
+            jsave(CF, []); st.success("Chat cleared"); st.rerun()
