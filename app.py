@@ -49,6 +49,7 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +523,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -620,6 +622,7 @@ if not st.session_state.authenticated:
 # ── Load data ─────────────────────────────────────────────────────────────────
 S           = jload(SF, DEFAULT_SETTINGS)
 products    = jload(PF, DEFAULT_PRODUCTS)
+repos       = jload(REPOSF, ["origami.au"])
 revenue     = jload(RF, [])
 tasks       = jload(TF, [])
 avatars     = jload(AVF, [])
@@ -2021,7 +2024,7 @@ with tabs[9]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[10]:
     st.markdown("## 📦 Products & Services")
-    products = jload(PRODUCTS_FILE, [])
+    products = jload(PF, [])
     if not products:
         products = [
             {"name":"AI Content Machine","price":297,"status":"Active","customers":0,"desc":"AI-powered content creation suite"},
@@ -2038,7 +2041,7 @@ with tabs[10]:
             {"name":"Custom Dashboard Build","price":500,"status":"Active","customers":0,"desc":"Custom setup fee + monthly subscription"},
             {"name":"Magic Mike Avatar System","price":997,"status":"Active","customers":0,"desc":"Full autonomous avatar + video pipeline"},
         ]
-        jsave(PRODUCTS_FILE, products)
+        jsave(PF, products)
 
     total_products = len(products)
     active_products = len([p for p in products if p.get("status")=="Active"])
