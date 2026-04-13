@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "id": 1,
+    "task": "Complete origami.au repository",
+    "agent": "Me",
+    "priority": "🔥 High",
+    "due": "Today",
+    "category": "Product",
+    "done": false,
+    "date": "2026-04-13"
+  }
+]
