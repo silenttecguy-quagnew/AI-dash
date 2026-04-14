@@ -49,12 +49,8 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
-ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+REPOSF  = DATA/"repos.json"
+EF = DATA/"enquiries.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +518,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au"]), (EF, [])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -620,8 +617,24 @@ if not st.session_state.authenticated:
 # ── Load data ─────────────────────────────────────────────────────────────────
 S           = jload(SF, DEFAULT_SETTINGS)
 products    = jload(PF, DEFAULT_PRODUCTS)
+repos       = jload(REPOSF, ["origami.au"])
+
+# Handle initial repo task safely
+tasks = jload(TF, [])
+if not any(t.get("task") == "Complete origami.au repository" for t in tasks):
+    tasks.append({
+        "id": len(tasks) + 1,
+        "task": "Complete origami.au repository",
+        "agent": "Me",
+        "priority": "🔥 High",
+        "due": "Today",
+        "category": "Product",
+        "done": False,
+        "date": datetime.now().strftime("%Y-%m-%d")
+    })
+    jsave(TF, tasks)
+
 revenue     = jload(RF, [])
-tasks       = jload(TF, [])
 avatars     = jload(AVF, [])
 leads       = jload(LF, [])
 chat        = jload(CF, [])
@@ -767,6 +780,16 @@ with tabs[0]:
                 jsave(WINSF, wins); st.success("Win logged! 🏆")
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
+                        unsafe_allow_html=True)
+
+        st.markdown("### 📁 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="my-project.au", key="repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo not in repos:
+                repos.append(new_repo)
+                jsave(REPOSF, repos); st.success(f"{new_repo} added!"); st.rerun()
+        for r in reversed(repos):
+            st.markdown(f"<div class='card card-b' style='padding:6px 12px; margin: 4px 0;'><span style='color:#00bfff;'>📁</span> <span style='font-size:.82em;'>{r}</span></div>",
                         unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1861,7 +1884,7 @@ No obligation, no sales pressure. Just a straight conversation about what you ne
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[7]:
     st.markdown("## 🔍 Lead Scraper & CRM")
-    leads = jload(LEADS_FILE, [])
+    leads = jload(LF, [])
 
     ls_tabs = st.tabs(["🔍 Scraper","📋 Lead List","➕ Manual Add"])
 
@@ -1913,7 +1936,7 @@ with tabs[7]:
                 l_notes    = st.text_input("Notes:", key="l_notes")
             if st.form_submit_button("➕ Add Lead", use_container_width=True):
                 leads.append({"name":l_name,"email":l_email,"phone":l_phone,"industry":l_industry,"status":l_status,"notes":l_notes,"date":now.strftime("%Y-%m-%d")})
-                jsave(LEADS_FILE, leads); st.rerun()
+                jsave(LF, leads); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 8 — IDEAS NOTEPAD
@@ -1923,7 +1946,7 @@ with tabs[8]:
     st.markdown("<p style='color:#333;font-size:.8em;'>Drop ideas here. Tag them, vote on them, flag the good ones for building. Your product roadmap starts here.</p>",
                 unsafe_allow_html=True)
 
-    ideas = jload(IDEAS_FILE, [])
+    ideas = jload(IDEAF, [])
 
     with st.form("add_idea_form"):
         ifc1, ifc2 = st.columns([2,1])
@@ -1934,7 +1957,7 @@ with tabs[8]:
             i_pri  = st.selectbox("Priority:", ["🔥 High","⚡ Medium","💡 Low","🚀 Build Next"], key="i_pri")
         if st.form_submit_button("💡 Add Idea", use_container_width=True):
             ideas.append({"id":len(ideas)+1,"idea":i_idea,"category":i_cat,"priority":i_pri,"votes":0,"status":"New","date":now.strftime("%Y-%m-%d"),"ai_eval":""})
-            jsave(IDEAS_FILE, ideas); st.rerun()
+            jsave(IDEAF, ideas); st.rerun()
 
     if ideas:
         # Sort by priority then votes
@@ -1951,7 +1974,7 @@ with tabs[8]:
                 with ic2:
                     if st.button("👍 Vote", key=f"vote_{idea['id']}"):
                         idea["votes"] = idea.get("votes",0) + 1
-                        jsave(IDEAS_FILE, ideas); st.rerun()
+                        jsave(IDEAF, ideas); st.rerun()
                 with ic3:
                     if st.button("🤖 Evaluate", key=f"eval_{idea['id']}"):
                         p = f"Evaluate this business idea in 2 sentences — is it worth building? What's the revenue potential? Idea: {idea['idea']}"
@@ -1959,11 +1982,11 @@ with tabs[8]:
                             ev, _ = ai_call(p, max_tokens=150)
                         if ev:
                             idea["ai_eval"] = ev
-                            jsave(IDEAS_FILE, ideas); st.rerun()
+                            jsave(IDEAF, ideas); st.rerun()
                 with ic4:
                     if st.button("🗑️ Delete", key=f"del_idea_{idea['id']}"):
                         ideas = [i for i in ideas if i["id"] != idea["id"]]
-                        jsave(IDEAS_FILE, ideas); st.rerun()
+                        jsave(IDEAF, ideas); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 9 — DREAM BUILD ENQUIRY
@@ -1975,7 +1998,7 @@ with tabs[9]:
 <p style='color:#888;font-size:.85em;'>Tell us what you need. We'll build it. Fully custom, fully yours. Starting from $500 setup + $97/mo.</p>
 </div>""", unsafe_allow_html=True)
 
-    enquiries = jload(ENQUIRIES_FILE, [])
+    enquiries = jload(EF, [])
 
     with st.form("dream_build_form"):
         dbc1, dbc2 = st.columns(2)
@@ -1995,11 +2018,11 @@ with tabs[9]:
         if st.form_submit_button("🚀 SUBMIT DREAM BUILD ENQUIRY", use_container_width=True):
             enq = {"id":len(enquiries)+1,"name":db_name,"email":db_email,"phone":db_phone,"business":db_biz,"industry":db_industry,"size":db_size,"budget":db_budget,"tier":db_tier,"dream":db_dream,"problems":db_problems,"date":now.strftime("%Y-%m-%d %H:%M"),"status":"New"}
             enquiries.append(enq)
-            jsave(ENQUIRIES_FILE, enquiries)
+            jsave(EF, enquiries)
             # Auto-add to leads
-            leads = jload(LEADS_FILE, [])
+            leads = jload(LF, [])
             leads.append({"name":db_name,"email":db_email,"phone":db_phone,"industry":db_industry,"status":"Hot","notes":f"Dream Build enquiry — {db_tier}","date":now.strftime("%Y-%m-%d")})
-            jsave(LEADS_FILE, leads)
+            jsave(LF, leads)
             st.success(f"✅ Enquiry received! We'll be in touch within 24 hours, {db_name}.")
             # Generate personalised follow-up
             p = f"Write a personalised follow-up email to {db_name} from {db_biz} who enquired about a custom AI dashboard. Their dream: {db_dream}. Budget: {db_budget}. Tier: {db_tier}. From ArmourVault.au / ARTIFICIAL & INTELLIGENT. Warm, professional, excited. Under 200 words."
@@ -2021,7 +2044,7 @@ with tabs[9]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[10]:
     st.markdown("## 📦 Products & Services")
-    products = jload(PRODUCTS_FILE, [])
+    products = jload(PF, [])
     if not products:
         products = [
             {"name":"AI Content Machine","price":297,"status":"Active","customers":0,"desc":"AI-powered content creation suite"},
@@ -2038,7 +2061,7 @@ with tabs[10]:
             {"name":"Custom Dashboard Build","price":500,"status":"Active","customers":0,"desc":"Custom setup fee + monthly subscription"},
             {"name":"Magic Mike Avatar System","price":997,"status":"Active","customers":0,"desc":"Full autonomous avatar + video pipeline"},
         ]
-        jsave(PRODUCTS_FILE, products)
+        jsave(PF, products)
 
     total_products = len(products)
     active_products = len([p for p in products if p.get("status")=="Active"])
@@ -2066,7 +2089,7 @@ with tabs[10]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[11]:
     st.markdown("## 💰 Revenue Dashboard")
-    revenue_data = jload(REVENUE_FILE, [])
+    revenue_data = jload(RF, [])
     # Handle legacy dict format {today, history} or ensure it's a list
     if isinstance(revenue_data, dict):
         revenue_data = revenue_data.get("history", [])
@@ -2096,7 +2119,7 @@ with tabs[11]:
             r_notes  = st.text_input("Notes:", key="r_notes")
         if st.form_submit_button("💰 Log Revenue", use_container_width=True):
             revenue_data.append({"source":r_source,"amount":r_amount,"type":r_type,"product":r_product,"notes":r_notes,"date":now.strftime("%Y-%m-%d")})
-            jsave(REVENUE_FILE, revenue_data); st.rerun()
+            jsave(RF, revenue_data); st.rerun()
 
     if revenue_data:
         import plotly.express as px
@@ -2260,7 +2283,7 @@ with tabs[12]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[13]:
     st.markdown("## 📋 Daily Task Sheet")
-    tasks = jload(TASKS_FILE, [])
+    tasks = jload(TF, [])
 
     tc1, tc2 = st.columns([2,1])
     with tc1:
@@ -2276,7 +2299,7 @@ with tabs[13]:
                 t_cat    = st.selectbox("Category:", ["Revenue","Content","Email","Lead","Product","Admin","Security","Social"], key="t_cat")
             if st.form_submit_button("➕ Add Task", use_container_width=True):
                 tasks.append({"id":len(tasks)+1,"task":t_task,"agent":t_agent,"priority":t_priority,"due":t_due,"category":t_cat,"done":False,"date":now.strftime("%Y-%m-%d")})
-                jsave(TASKS_FILE, tasks); st.rerun()
+                jsave(TF, tasks); st.rerun()
 
     with tc2:
         total_tasks = len(tasks)
@@ -2304,11 +2327,11 @@ with tabs[13]:
                             unsafe_allow_html=True)
             with tc_b:
                 if st.button("✅", key=f"done_t_{t['id']}"):
-                    t["done"] = True; jsave(TASKS_FILE, tasks); st.rerun()
+                    t["done"] = True; jsave(TF, tasks); st.rerun()
             with tc_c:
                 if st.button("🗑️", key=f"del_t_{t['id']}"):
                     tasks = [x for x in tasks if x["id"] != t["id"]]
-                    jsave(TASKS_FILE, tasks); st.rerun()
+                    jsave(TF, tasks); st.rerun()
 
     if done_tasks_list:
         with st.expander(f"✅ Completed ({len(done_tasks_list)})"):
@@ -2316,7 +2339,7 @@ with tabs[13]:
                 st.markdown(f"<span style='color:#39ff14;'>✅</span> <s style='color:#555;'>{t.get('task','')}</s>", unsafe_allow_html=True)
             if st.button("🗑️ Clear All Completed", key="clear_done"):
                 tasks = [t for t in tasks if not t.get("done")]
-                jsave(TASKS_FILE, tasks); st.rerun()
+                jsave(TF, tasks); st.rerun()
 
     ts_export = "\n".join([f"[{'✅' if t.get('done') else '⬜'}] {t.get('priority','')} {t.get('task','')} → {t.get('agent','')} · Due: {t.get('due','')}" for t in tasks])
     st.download_button("⬇ Export Task Sheet", ts_export, f"tasks_{now.strftime('%Y%m%d')}.txt", key="dl_tasks")
@@ -2341,7 +2364,7 @@ with tabs[14]:
             new_did      = st.text_input("D-ID API key:", value=S.get("did_key",""), type="password", key="s_did")
         if st.button("💾 Save AI Settings", use_container_width=True, type="primary", key="save_ai"):
             S.update({"lm_studio_url":new_lm_url,"ollama_model":new_ollama_m,"deepseek_key":new_ds_key,"openai_key":new_oai_key,"heygen_key":new_heygen,"did_key":new_did})
-            jsave(SETTINGS_FILE, S); st.success("✅ AI settings saved")
+            jsave(SF, S); st.success("✅ AI settings saved")
 
     with set_tabs[1]:
         st.markdown("### 🔔 Notifications")
@@ -2359,7 +2382,7 @@ with tabs[14]:
 </div>""", unsafe_allow_html=True)
         if st.button("💾 Save Notification Settings", use_container_width=True, type="primary", key="save_notif"):
             S.update({"telegram_token":new_tg_token,"telegram_chat_id":new_tg_chat})
-            jsave(SETTINGS_FILE, S); st.success("✅ Notification settings saved")
+            jsave(SF, S); st.success("✅ Notification settings saved")
         if st.button("🔔 Test Telegram", key="test_tg"):
             if S.get("telegram_token") and S.get("telegram_chat_id"):
                 try:
@@ -2383,7 +2406,7 @@ with tabs[14]:
                 st.success("✅ Password updated")
             elif new_pw and new_pw != new_pw2:
                 st.error("Passwords don't match")
-            jsave(SETTINGS_FILE, S); st.success("✅ Display settings saved")
+            jsave(SF, S); st.success("✅ Display settings saved")
 
     with set_tabs[3]:
         st.markdown("### 🔑 API Keys Reference")
@@ -2414,11 +2437,11 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {"settings":S,"tasks":jload(TF,[]),"leads":jload(LF,[]),"revenue":jload(RF,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAF,[]),"enquiries":jload(EF,[])}
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
-            jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
+            jsave(TF, []); st.success("Tasks cleared"); st.rerun()
         if st.button("🗑️ Clear Chat History", key="clear_chat"):
             st.session_state["chat_history"] = []; st.success("Chat cleared")
 st.header("Agent Control Panel")
