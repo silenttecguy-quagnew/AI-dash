@@ -49,6 +49,8 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
+PRODUCTS_FILE = DATA/"products.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +524,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -631,6 +634,7 @@ clients     = jload(CLIF, [])
 ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
+repos       = jload(REPOSF, ["origami.au"])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
 
 # Restore drafts to session state if not already set
@@ -768,6 +772,22 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📁 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="e.g. origami.au", key="new_repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo not in repos:
+                repos.append(new_repo)
+                jsave(REPOSF, repos); st.success("Repo added! 📁"); st.rerun()
+
+        for r in reversed(repos):
+            rc1, rc2 = st.columns([5,1])
+            with rc1:
+                st.markdown(f"<div class='card' style='padding:7px 12px;margin:2px 0;'><span style='font-size:.82em;'>{r}</span></div>", unsafe_allow_html=True)
+            with rc2:
+                if st.button("🗑️", key=f"del_repo_{r}", help="Delete this repository"):
+                    repos.remove(r)
+                    jsave(REPOSF, repos); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
