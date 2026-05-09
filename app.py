@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -55,6 +55,8 @@ IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+PRODUCTS_FILE = DATA/"products.json"
+REPOSF  = DATA/"repos.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +524,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -631,6 +634,7 @@ clients     = jload(CLIF, [])
 ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
+repos       = jload(REPOSF, [])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
 
 # Restore drafts to session state if not already set
@@ -768,6 +772,29 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📂 Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="e.g. origami.au", key="new_repo")
+        if st.button("+ Add Repo", key="addrepo", help="Add a new repository to the completion list"):
+            if new_repo.strip():
+                clean_repo = new_repo.strip().lower()
+                if clean_repo not in [r.lower() for r in repos]:
+                    repos.append(new_repo.strip())
+                    jsave(REPOSF, repos)
+                    st.success(f"Added {html.escape(new_repo.strip())} to the list!")
+                    st.rerun()
+                else:
+                    st.warning("Repo already exists in the list.")
+
+        for i, r in enumerate(repos):
+            rc_c, rc_d = st.columns([5, 1])
+            with rc_c:
+                st.markdown(f"<div class='card' style='padding:7px 12px; margin:2px 0;'><span style='font-size:.85em;'>{html.escape(r)}</span></div>", unsafe_allow_html=True)
+            with rc_d:
+                if st.button("🗑️", key=f"del_repo_{i}", help="Remove this repository from the list"):
+                    repos.pop(i)
+                    jsave(REPOSF, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
