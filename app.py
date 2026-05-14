@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -49,6 +49,8 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
+PRODUCTS_FILE = DATA/"products.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +524,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -631,6 +634,7 @@ clients     = jload(CLIF, [])
 ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
+repos       = jload(REPOSF, ["onafterwards", "origami.au"])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
 
 # Restore drafts to session state if not already set
@@ -767,6 +771,20 @@ with tabs[0]:
                 jsave(WINSF, wins); st.success("Win logged! 🏆")
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
+                        unsafe_allow_html=True)
+
+        st.markdown("### 🚀 Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="e.g. origami.au", key="repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip():
+                clean_repo = html.escape(new_repo.strip())
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOSF, repos); st.success(f"Added {clean_repo}!"); st.rerun()
+                else:
+                    st.warning("Repository already in list.")
+        for r in reversed(repos):
+            st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='color:#00bfff;'>📦</span> <span style='font-size:.82em;'>{r}</span></div>",
                         unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2021,7 +2039,7 @@ with tabs[9]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[10]:
     st.markdown("## 📦 Products & Services")
-    products = jload(PRODUCTS_FILE, [])
+    products = jload(PF, [])
     if not products:
         products = [
             {"name":"AI Content Machine","price":297,"status":"Active","customers":0,"desc":"AI-powered content creation suite"},
@@ -2038,7 +2056,7 @@ with tabs[10]:
             {"name":"Custom Dashboard Build","price":500,"status":"Active","customers":0,"desc":"Custom setup fee + monthly subscription"},
             {"name":"Magic Mike Avatar System","price":997,"status":"Active","customers":0,"desc":"Full autonomous avatar + video pipeline"},
         ]
-        jsave(PRODUCTS_FILE, products)
+        jsave(PF, products)
 
     total_products = len(products)
     active_products = len([p for p in products if p.get("status")=="Active"])
