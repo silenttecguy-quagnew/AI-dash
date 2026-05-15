@@ -4,9 +4,15 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
+
+try:
+    from agent_bridge import run_agent
+except ImportError:
+    def run_agent(task):
+        return {"success": False, "output": None, "error": "Agent bridge not found", "task": task}
 
 try:
     import openai; OPENAI_LIB = True
@@ -49,12 +55,14 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+PRODUCTS_FILE = DATA/"products.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +530,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -533,9 +542,7 @@ st.set_page_config(page_title="ARTIFICIAL & INTELLIGENT",
 # ── CSS ───────────────────────────────────────────────────────────────────────
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-*{font-family:'Inter',sans-serif!important;}
-html,body,[class*="css"]{background:#000!important;color:#e0e0e0!important;}
-.stApp{background:#000!important;}
+html,body,[class*="css"],.stApp{font-family:'Inter',sans-serif!important;background:#000!important;color:#e0e0e0!important;}
 #MainMenu,footer,header{visibility:hidden;}
 .block-container{padding:1rem 1.2rem 2rem!important;max-width:100%!important;}
 .card{background:rgba(12,12,12,0.9);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:16px 20px;margin:8px 0;backdrop-filter:blur(20px);transition:border-color .2s;}
@@ -546,18 +553,18 @@ html,body,[class*="css"]{background:#000!important;color:#e0e0e0!important;}
 .card-y{border-left:3px solid #ffd700;box-shadow:0 4px 24px rgba(0,0,0,.4),-2px 0 12px rgba(255,215,0,.06);}
 .card-o{border-left:3px solid #ff6600;}
 [data-testid="stMetricValue"]{color:#00ff41!important;font-weight:800!important;font-size:1.5em!important;}
-[data-testid="stMetricLabel"]{color:#333!important;font-size:.75em!important;letter-spacing:.5px;}
+[data-testid="stMetricLabel"]{color:#888!important;font-size:.75em!important;letter-spacing:.5px;}
 .stButton>button{background:rgba(255,0,128,.08)!important;color:#ff0080!important;border:1px solid rgba(255,0,128,.2)!important;border-radius:8px!important;font-weight:600!important;font-size:.82em!important;transition:all .2s!important;}
 .stButton>button:hover{background:rgba(255,0,128,.16)!important;border-color:rgba(255,0,128,.4)!important;}
 .stButton>button[kind="primary"]{background:linear-gradient(135deg,rgba(255,0,128,.18),rgba(0,255,65,.08))!important;color:#fff!important;border-color:rgba(255,0,128,.35)!important;}
 .stTextInput>div>div>input,.stTextArea>div>div>textarea,.stSelectbox>div>div{background:rgba(8,8,8,0.95)!important;color:#e0e0e0!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:8px!important;}
 .stTextInput>div>div>input:focus,.stTextArea>div>div>textarea:focus{border-color:rgba(255,0,128,.35)!important;}
 .stTabs [data-baseweb="tab-list"]{background:rgba(4,4,4,0.98);border-bottom:1px solid rgba(255,0,128,.1);overflow-x:auto;flex-wrap:nowrap;}
-.stTabs [data-baseweb="tab"]{color:#2a2a2a!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
+.stTabs [data-baseweb="tab"]{color:#888!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
 .stTabs [aria-selected="true"]{color:#ff0080!important;border-bottom:2px solid #ff0080!important;}
 .chat-user{background:rgba(0,255,65,.03);border-left:3px solid #00ff41;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;}
 .chat-ai{background:rgba(255,0,128,.03);border-left:3px solid #ff0080;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;white-space:pre-wrap;}
-.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#333;}
+.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#888;}
 .key-point{background:rgba(255,215,0,.04);border:1px solid rgba(255,215,0,.12);border-radius:6px;padding:5px 10px;margin:2px 0;font-size:.8em;color:#ffd700;}
 .pill-on{background:rgba(0,30,8,.9);color:#00ff41;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(0,255,65,.18);}
 .pill-off{background:rgba(30,0,0,.9);color:#ff4444;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(255,68,68,.18);}
@@ -602,7 +609,7 @@ if not st.session_state.authenticated:
       box-shadow:0 0 60px rgba(255,0,128,.1),0 0 120px rgba(0,255,65,.04);'>
       <h1 style='text-align:center;margin:0 0 2px;font-size:1.7em;letter-spacing:-1px;color:#fff;'>⚡ ARTIFICIAL</h1>
       <h1 style='text-align:center;margin:0 0 8px;font-size:1.7em;letter-spacing:-1px;color:#00ff41;'>&amp; INTELLIGENT</h1>
-      <p style='text-align:center;color:#222;font-size:.72em;letter-spacing:3px;margin-bottom:28px;'>COMMAND DASHBOARD · ARMOURVAULT.AU</p>
+<p style='text-align:center;color:#888;font-size:.72em;letter-spacing:3px;margin-bottom:28px;'>COMMAND DASHBOARD · ARMOURVAULT.AU</p>
     </div>""", unsafe_allow_html=True)
     cl, cm, cr = st.columns([1,1.3,1])
     with cm:
@@ -613,7 +620,7 @@ if not st.session_state.authenticated:
                 st.session_state.authenticated = True; st.rerun()
             else:
                 st.error("Incorrect access code.")
-        st.markdown("<p style='text-align:center;color:#111;font-size:.68em;margin-top:10px;'>ArmourVault.au · v4.0 · Authorised Access Only</p>",
+        st.markdown("<p style='text-align:center;color:#888;font-size:.68em;margin-top:10px;'>ArmourVault.au · v4.0 · Authorised Access Only</p>",
                     unsafe_allow_html=True)
     st.stop()
 
@@ -676,8 +683,8 @@ st.markdown(f"""
   </div>
   <div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;'>
     <span style='color:#ff0080;font-size:.8em;font-weight:700;'>{now.strftime("%H:%M")}</span>
-    <span style='color:#222;font-size:.75em;'>{now.strftime("%a %d %b %Y")}</span>
-{f"<span style='color:#444;font-size:.75em;'>{weather_str}</span>" if weather_str else ""}
+    <span style='color:#888;font-size:.75em;'>{now.strftime("%a %d %b %Y")}</span>
+{f"<span style='color:#888;font-size:.75em;'>{weather_str}</span>" if weather_str else ""}
 {online_pill} {ai_pill}
   </div>
 </div>""", unsafe_allow_html=True)
@@ -741,10 +748,10 @@ with tabs[0]:
     with col2:
         st.markdown(f"""<div class='card card-p'>
 <div style='font-size:1.9em;font-weight:900;color:#ff0080;'>${total_mrr:,}</div>
-<div style='color:#222;font-size:.72em;letter-spacing:1px;'>MONTHLY RECURRING REVENUE</div>
+<div style='color:#888;font-size:.72em;letter-spacing:1px;'>MONTHLY RECURRING REVENUE</div>
 <hr>
 <div style='font-size:1.2em;font-weight:700;color:#00ff41;'>${total_arr:,}</div>
-<div style='color:#222;font-size:.68em;'>ANNUAL RUN RATE</div>
+<div style='color:#888;font-size:.68em;'>ANNUAL RUN RATE</div>
 </div>""", unsafe_allow_html=True)
 
         st.markdown("### 🎯 Revenue Milestones")
@@ -753,7 +760,7 @@ with tabs[0]:
             col = "#00ff41" if pct >= 100 else "#ff0080"
             st.markdown(f"""<div style='margin:3px 0;'>
 <div style='display:flex;justify-content:space-between;font-size:.72em;'>
-  <span style='color:#333;'>{label}</span><span style='color:{col};font-weight:700;'>{pct}%</span>
+  <span style='color:#888;'>{label}</span><span style='color:{col};font-weight:700;'>{pct}%</span>
 </div>
 <div style='background:rgba(255,255,255,.03);border-radius:3px;height:3px;margin-top:2px;'>
   <div style='background:{col};width:{pct}%;height:3px;border-radius:3px;'></div>
@@ -769,12 +776,36 @@ with tabs[0]:
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
 
+        st.markdown("### 📁 Repo Completion List")
+        repos = jload(REPOSF, ["onafterwards", "origami.au"])
+        new_repo = st.text_input("Add repo for completion:", placeholder="repo-name", key="new_repo")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip():
+                clean_repo = new_repo.strip()
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOSF, repos)
+                    st.success(f"Repo {html.escape(clean_repo)} added!")
+                    st.rerun()
+                else:
+                    st.warning("Repo already in list.")
+
+        for i, r in enumerate(reversed(repos)):
+            rca, rcb = st.columns([5, 1])
+            with rca:
+                st.markdown(f"<div class='card card-b' style='padding:7px 12px; font-size:0.85em;'>{html.escape(r)}</div>", unsafe_allow_html=True)
+            with rcb:
+                if st.button("🗑️", key=f"del_repo_{i}", help="Delete repo from list"):
+                    repos.remove(r)
+                    jsave(REPOSF, repos)
+                    st.rerun()
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[1]:
     st.markdown("## 💬 AI Command Chat")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Context-aware — knows your MRR, products, leads, tasks. Talk naturally. Commands work inline.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Context-aware — knows your MRR, products, leads, tasks. Talk naturally. Commands work inline.</p>",
                 unsafe_allow_html=True)
 
     ce1, ce2, ce3 = st.columns(3)
@@ -793,7 +824,7 @@ with tabs[1]:
             cp, cd = st.columns([10, 1])
             with cp: st.markdown(f"<div class='key-point'>📌 {pt}</div>", unsafe_allow_html=True)
             with cd:
-                if st.button("✕", key=f"delpt_{i}"):
+                if st.button("✕", key=f"delpt_{i}", help="Delete this key point"):
                     st.session_state.saved_points.pop(i); st.rerun()
         st.markdown("---")
 
@@ -821,7 +852,7 @@ with tabs[1]:
                         kc, ks = st.columns([9,1])
                         with kc: st.markdown(f"<div class='key-point'>{pt}</div>", unsafe_allow_html=True)
                         with ks:
-                            if st.button("📌", key=f"save_{i}_{pt[:8]}"):
+                            if st.button("📌", key=f"save_{i}_{pt[:8]}", help="Save this key point"):
                                 if pt not in st.session_state.saved_points:
                                     st.session_state.saved_points.append(pt); st.rerun()
         elif role == "system":
@@ -830,7 +861,7 @@ with tabs[1]:
     st.markdown("---")
 
     # Quick commands
-    st.markdown("<span style='color:#1a1a1a;font-size:.72em;'>QUICK COMMANDS</span>", unsafe_allow_html=True)
+    st.markdown("<span style='color:#888;font-size:.72em;'>QUICK COMMANDS</span>", unsafe_allow_html=True)
     qcols = st.columns(4)
     qcmds = ["Write a cold email for a mining company",
              "What should I focus on today?",
@@ -987,7 +1018,7 @@ with tabs[2]:
                     st.markdown(f"<span style='font-size:.83em;color:#444;'>▸ {dt}</span>", unsafe_allow_html=True)
                 with dr:
                     bk = f"run_{aname}_{dt}".replace(" ","_")[:55]
-                    if st.button("▶", key=bk):
+                    if st.button("▶", key=bk, help=f"Run assignment: {dt}"):
                         clean = aname.split(" ",1)[1] if " " in aname else aname
                         asys  = next((a["system"] for a in AGENTS if a["name"]==clean), AGENTS[0]["system"])
                         with st.spinner("Running..."):
@@ -1015,7 +1046,7 @@ with tabs[2]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[3]:
     st.markdown("## 🎭 Autonomous Avatar Builder")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Drop in an idea → AI builds the complete persona, scripts, strategy, and launches the motion video.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Drop in an idea → AI builds the complete persona, scripts, strategy, and launches the motion video.</p>",
                 unsafe_allow_html=True)
 
     av1, av2 = st.columns([1.4, 1])
@@ -1105,7 +1136,7 @@ Week 1-4 with specific post ideas per day for each platform
 
     with av2:
         st.markdown("### 🎬 Motion Video Generator")
-        st.markdown("<p style='color:#333;font-size:.78em;'>Generate a talking motion avatar video from any script using HeyGen or D-ID.</p>",
+        st.markdown("<p style='color:#888;font-size:.78em;'>Generate a talking motion avatar video from any script using HeyGen or D-ID.</p>",
                     unsafe_allow_html=True)
 
         vid_platform = st.selectbox("Video Platform:", ["HeyGen","D-ID"], key="vid_plat")
@@ -1163,7 +1194,7 @@ Week 1-4 with specific post ideas per day for each platform
     st.markdown("---")
     st.markdown(f"### 📁 Avatar Folder ({len(avatars)} avatars)")
     if not avatars:
-        st.markdown("<p style='color:#222;'>No avatars built yet. Use the builder above to create your first one.</p>",
+        st.markdown("<p style='color:#888;'>No avatars built yet. Use the builder above to create your first one.</p>",
                     unsafe_allow_html=True)
     else:
         for av in reversed(avatars):
@@ -1178,7 +1209,7 @@ Week 1-4 with specific post ideas per day for each platform
                 with afd1:
                     st.download_button("⬇ Download", av["content"], f"avatar_{av['id']}.txt", key=f"dl_av_{av['id']}")
                 with afd2:
-                    if st.button("🗑️ Delete", key=f"del_av_{av['id']}"):
+                    if st.button("🗑️", key=f"del_av_{av['id']}", help="Delete this avatar"):
                         avatars = [a for a in avatars if a["id"] != av["id"]]
                         jsave(AVF, avatars); st.rerun()
 
@@ -1187,7 +1218,7 @@ Week 1-4 with specific post ideas per day for each platform
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[4]:
     st.markdown("## 📱 Social Command Centre")
-    st.markdown("<p style='color:#333;font-size:.8em;'>One idea → ready-to-post content for all 6 platforms. Copy, paste, post. Done.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>One idea → ready-to-post content for all 6 platforms. Copy, paste, post. Done.</p>",
                 unsafe_allow_html=True)
 
     soc_tabs = st.tabs(["🚀 All Platforms","📘 Facebook","📸 Instagram","💼 LinkedIn","🎵 TikTok","▶️ YouTube","𝕏 X/Twitter","📩 DM Writer","📅 Content Calendar","🔍 Competitor Spy"])
@@ -1353,14 +1384,14 @@ Generate ready-to-post content for each platform:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[5]:
     st.markdown("## 🛡️ Security Operations Centre")
-    st.markdown("<p style='color:#333;font-size:.8em;'>ArmourVault.au — Cybersecurity tools, SOCI Act compliance, client reports, and the 3-tier quote system.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>ArmourVault.au — Cybersecurity tools, SOCI Act compliance, client reports, and the 3-tier quote system.</p>",
                 unsafe_allow_html=True)
 
     sec_tabs = st.tabs(["⚡ Quick Quote","📋 SOCI Compliance","📊 Client Report","🔒 Threat Advisor","📁 Client Tracker","💡 3yr 3mo Rule"])
 
     with sec_tabs[0]:
         st.markdown("### ⚡ 3-Tier Quick Quote Generator")
-        st.markdown("<p style='color:#333;font-size:.78em;'>Based on staff count + cameras. Instant quote, no back-and-forth.</p>",
+        st.markdown("<p style='color:#888;font-size:.78em;'>Based on staff count + cameras. Instant quote, no back-and-forth.</p>",
                     unsafe_allow_html=True)
         qc1, qc2, qc3 = st.columns(3)
         with qc1:
@@ -1889,7 +1920,7 @@ with tabs[7]:
 
     with ls_tabs[1]:
         if not leads:
-            st.markdown("<p style='color:#222;'>No leads yet. Add them manually or use the scraper.</p>", unsafe_allow_html=True)
+            st.markdown("<p style='color:#888;'>No leads yet. Add them manually or use the scraper.</p>", unsafe_allow_html=True)
         else:
             total_leads  = len(leads)
             hot_leads    = len([l for l in leads if l.get("status")=="Hot"])
@@ -1920,7 +1951,7 @@ with tabs[7]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[8]:
     st.markdown("## 💡 Ideas Notepad")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Drop ideas here. Tag them, vote on them, flag the good ones for building. Your product roadmap starts here.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Drop ideas here. Tag them, vote on them, flag the good ones for building. Your product roadmap starts here.</p>",
                 unsafe_allow_html=True)
 
     ideas = jload(IDEAS_FILE, [])
@@ -2303,10 +2334,10 @@ with tabs[13]:
                 st.markdown(f"<div style='padding:6px 10px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:3px solid #ff006e;margin:3px 0;'>{t.get('priority','')} <b>{t.get('task','')}</b> <span style='color:#888;font-size:.8em;'>→ {t.get('agent','')} · {t.get('due','')}</span></div>",
                             unsafe_allow_html=True)
             with tc_b:
-                if st.button("✅", key=f"done_t_{t['id']}"):
+                if st.button("✅", key=f"done_t_{t['id']}", help="Mark task as complete"):
                     t["done"] = True; jsave(TASKS_FILE, tasks); st.rerun()
             with tc_c:
-                if st.button("🗑️", key=f"del_t_{t['id']}"):
+                if st.button("🗑️", key=f"del_t_{t['id']}", help="Delete task"):
                     tasks = [x for x in tasks if x["id"] != t["id"]]
                     jsave(TASKS_FILE, tasks); st.rerun()
 
