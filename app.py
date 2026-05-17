@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -49,13 +49,21 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+PRODUCTS_FILE = DATA/"products.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
+try:
+    from agent_bridge import run_agent
+except ImportError:
+    def run_agent(task):
+        return {"success": False, "output": "", "error": "agent_bridge.py not found"}
+
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
     except: return d
@@ -522,7 +530,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -631,6 +640,7 @@ clients     = jload(CLIF, [])
 ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
+repos       = jload(REPOSF, [])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
 
 # Restore drafts to session state if not already set
@@ -768,6 +778,30 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 🛠️ Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="repo-name", key="new_repo")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip():
+                clean_repo = new_repo.strip()
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOSF, repos)
+                    st.success(f"Added {html.escape(clean_repo)}! 🚀")
+                    st.rerun()
+                else:
+                    st.warning("Repo already in list.")
+
+        for i, r in enumerate(reversed(repos)):
+            rc_a, rc_b = st.columns([10, 1])
+            with rc_a:
+                st.markdown(f"<div class='card' style='padding:7px 12px; border-left: 3px solid #888;'><span style='color:#888;'>📂</span> <span style='font-size:.82em;'>{html.escape(r)}</span></div>",
+                            unsafe_allow_html=True)
+            with rc_b:
+                if st.button("✕", key=f"del_repo_{i}", help="Delete repo"):
+                    repos.remove(r)
+                    jsave(REPOSF, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
