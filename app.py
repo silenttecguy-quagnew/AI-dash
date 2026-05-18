@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -49,6 +49,9 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
+PRODUCTS_FILE = DATA/"products.json"
+AVATARS_FILE = DATA/"avatars.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +525,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -621,6 +625,7 @@ if not st.session_state.authenticated:
 S           = jload(SF, DEFAULT_SETTINGS)
 products    = jload(PF, DEFAULT_PRODUCTS)
 revenue     = jload(RF, [])
+repos       = jload(REPOSF, ["onafterwards", "origami.au"])
 tasks       = jload(TF, [])
 avatars     = jload(AVF, [])
 leads       = jload(LF, [])
@@ -768,6 +773,29 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📁 Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="repo-name", key="new_repo_home")
+        if st.button("+ Add Repo", key="add_repo_btn", use_container_width=True):
+            if new_repo.strip():
+                clean_repo = html.escape(new_repo.strip())
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOSF, repos)
+                    st.success(f"Added {clean_repo}!")
+                    st.rerun()
+                else:
+                    st.warning("Repo already in list.")
+
+        for r in reversed(repos):
+            re_c1, re_c2 = st.columns([5, 1])
+            with re_c1:
+                st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='font-size:.82em;'>{r}</span></div>", unsafe_allow_html=True)
+            with re_c2:
+                if st.button("🗑️", key=f"del_repo_{r}", help=f"Delete {r} from list"):
+                    repos.remove(r)
+                    jsave(REPOSF, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
@@ -2414,7 +2442,16 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {
+            "settings": S,
+            "tasks": jload(TASKS_FILE, []),
+            "leads": jload(LEADS_FILE, []),
+            "revenue": jload(REVENUE_FILE, []),
+            "avatars": jload(AVATARS_FILE, []),
+            "ideas": jload(IDEAS_FILE, []),
+            "enquiries": jload(ENQUIRIES_FILE, []),
+            "repos": jload(REPOSF, [])
+        }
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
