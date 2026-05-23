@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -32,7 +32,15 @@ try:
     from streamlit_autorefresh import st_autorefresh
     AUTOREFRESH_LIB = True
 except ImportError:
-    AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
+    AUTOREFRESH_LIB = False
+
+try:
+    from agent_bridge import run_agent
+except ImportError:
+    def run_agent(task):
+        return {"success": False, "output": "", "error": "Agent bridge not found."}
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
 DATA    = Path("data"); DATA.mkdir(exist_ok=True)
 AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
 SF      = DATA/"settings.json"
@@ -49,12 +57,15 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
+REPOS_FILE = REPOSF
+PRODUCTS_FILE = PF
+LEADS_FILE = LF
+IDEAS_FILE = IDEAF
+REVENUE_FILE = RF
+TASKS_FILE = TF
+SETTINGS_FILE = SF
 ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +533,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -619,6 +631,7 @@ if not st.session_state.authenticated:
 
 # ── Load data ─────────────────────────────────────────────────────────────────
 S           = jload(SF, DEFAULT_SETTINGS)
+repos       = jload(REPOS_FILE, ["onafterwards", "origami.au"])
 products    = jload(PF, DEFAULT_PRODUCTS)
 revenue     = jload(RF, [])
 tasks       = jload(TF, [])
@@ -768,6 +781,31 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📋 Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="repo-name", key="add_repo_home")
+        if st.button("+ Add Repo", key="btn_add_repo"):
+            if new_repo.strip():
+                clean_repo = new_repo.strip()
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOS_FILE, repos)
+                    st.success(f"Added {clean_repo}")
+                    st.rerun()
+                else:
+                    st.warning("Repo already exists in list.")
+
+        for i, r in enumerate(reversed(repos)):
+            rc1, rc2 = st.columns([5, 1])
+            with rc1:
+                st.markdown(f"<div class='card' style='padding:7px 12px; margin:2px 0;'><span style='font-size:.82em;'>{html.escape(r)}</span></div>", unsafe_allow_html=True)
+            with rc2:
+                # Use a unique key for deletion based on the original index
+                orig_idx = len(repos) - 1 - i
+                if st.button("🗑️", key=f"del_repo_{orig_idx}", help="Delete repository"):
+                    repos.pop(orig_idx)
+                    jsave(REPOS_FILE, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
