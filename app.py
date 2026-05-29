@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -32,7 +32,14 @@ try:
     from streamlit_autorefresh import st_autorefresh
     AUTOREFRESH_LIB = True
 except ImportError:
-    AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
+    AUTOREFRESH_LIB = False
+
+try:
+    from agent_bridge import run_agent
+except ImportError:
+    def run_agent(task): return {"success": False, "output": "", "error": "agent_bridge.py not found"}
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
 DATA    = Path("data"); DATA.mkdir(exist_ok=True)
 AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
 SF      = DATA/"settings.json"
@@ -49,6 +56,7 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +530,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -631,6 +640,7 @@ clients     = jload(CLIF, [])
 ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
+repos       = jload(REPOSF, ["onafterwards", "origami.au"])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
 
 # Restore drafts to session state if not already set
@@ -768,6 +778,29 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📁 Repo Completion List")
+        new_repo = st.text_input("Add repository:", placeholder="repo-name", key="new_repo_home")
+        if st.button("+ Add Repo", key="add_repo_btn", use_container_width=True):
+            if new_repo.strip():
+                clean_repo = html.escape(new_repo.strip())
+                if clean_repo.lower() not in [r.lower() for r in repos]:
+                    repos.append(clean_repo)
+                    jsave(REPOSF, repos)
+                    st.success(f"Added {clean_repo}!")
+                    st.rerun()
+                else:
+                    st.warning("Repo already exists!")
+
+        for r in reversed(repos):
+            rc_a, rc_b = st.columns([5, 1])
+            with rc_a:
+                st.markdown(f"<div class='card card-o' style='padding:7px 12px;'><span style='font-size:.82em;'>{r}</span></div>", unsafe_allow_html=True)
+            with rc_b:
+                if st.button("🗑️", key=f"del_repo_{r}", help=f"Delete {r}"):
+                    repos.remove(r)
+                    jsave(REPOSF, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
@@ -2021,7 +2054,7 @@ with tabs[9]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[10]:
     st.markdown("## 📦 Products & Services")
-    products = jload(PRODUCTS_FILE, [])
+    products = jload(PF, [])
     if not products:
         products = [
             {"name":"AI Content Machine","price":297,"status":"Active","customers":0,"desc":"AI-powered content creation suite"},
@@ -2038,7 +2071,7 @@ with tabs[10]:
             {"name":"Custom Dashboard Build","price":500,"status":"Active","customers":0,"desc":"Custom setup fee + monthly subscription"},
             {"name":"Magic Mike Avatar System","price":997,"status":"Active","customers":0,"desc":"Full autonomous avatar + video pipeline"},
         ]
-        jsave(PRODUCTS_FILE, products)
+        jsave(PF, products)
 
     total_products = len(products)
     active_products = len([p for p in products if p.get("status")=="Active"])
