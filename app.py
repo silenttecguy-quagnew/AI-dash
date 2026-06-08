@@ -55,6 +55,9 @@ IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+REPOSF = DATA/"repos.json"
+REPOS_FILE = REPOSF
+PRODUCTS_FILE = PF
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +525,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -767,6 +771,17 @@ with tabs[0]:
                 jsave(WINSF, wins); st.success("Win logged! 🏆")
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
+                        unsafe_allow_html=True)
+
+        st.markdown("### 🚀 Repo Completion List")
+        repos = jload(REPOSF, ["onafterwards", "origami.au"])
+        new_repo = st.text_input("Add repo:", placeholder="repo-name", key="new_repo")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo not in repos:
+                repos.append(new_repo.strip())
+                jsave(REPOSF, repos); st.success("Repo added! 🚀"); st.rerun()
+        for r in repos:
+            st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='color:#00bfff;'>🔗</span> <span style='font-size:.82em;'>{r}</span></div>",
                         unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
