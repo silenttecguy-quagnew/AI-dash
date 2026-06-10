@@ -9,6 +9,11 @@ from datetime import datetime
 from pathlib import Path
 
 try:
+    from agent_bridge import run_agent
+except ImportError:
+    def run_agent(task): return {"success": False, "output": None, "error": "Agent Bridge not found", "task": task}
+
+try:
     import openai; OPENAI_LIB = True
 except ImportError:
     OPENAI_LIB = False
@@ -49,6 +54,9 @@ IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
 DRAFTF  = DATA/"drafts.json"
+REPOSF  = DATA/"repos.json"
+REPOS_FILE = REPOSF
+PRODUCTS_FILE = PF
 ENQUIRIES_FILE = DATA/"enquiries.json"
 LEADS_FILE = DATA/"leads.json"
 IDEAS_FILE = DATA/"ideas.json"
@@ -522,7 +530,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["onafterwards", "origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -546,18 +555,18 @@ html,body,[class*="css"]{background:#000!important;color:#e0e0e0!important;}
 .card-y{border-left:3px solid #ffd700;box-shadow:0 4px 24px rgba(0,0,0,.4),-2px 0 12px rgba(255,215,0,.06);}
 .card-o{border-left:3px solid #ff6600;}
 [data-testid="stMetricValue"]{color:#00ff41!important;font-weight:800!important;font-size:1.5em!important;}
-[data-testid="stMetricLabel"]{color:#333!important;font-size:.75em!important;letter-spacing:.5px;}
+[data-testid="stMetricLabel"]{color:#888!important;font-size:.75em!important;letter-spacing:.5px;}
 .stButton>button{background:rgba(255,0,128,.08)!important;color:#ff0080!important;border:1px solid rgba(255,0,128,.2)!important;border-radius:8px!important;font-weight:600!important;font-size:.82em!important;transition:all .2s!important;}
 .stButton>button:hover{background:rgba(255,0,128,.16)!important;border-color:rgba(255,0,128,.4)!important;}
 .stButton>button[kind="primary"]{background:linear-gradient(135deg,rgba(255,0,128,.18),rgba(0,255,65,.08))!important;color:#fff!important;border-color:rgba(255,0,128,.35)!important;}
 .stTextInput>div>div>input,.stTextArea>div>div>textarea,.stSelectbox>div>div{background:rgba(8,8,8,0.95)!important;color:#e0e0e0!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:8px!important;}
 .stTextInput>div>div>input:focus,.stTextArea>div>div>textarea:focus{border-color:rgba(255,0,128,.35)!important;}
 .stTabs [data-baseweb="tab-list"]{background:rgba(4,4,4,0.98);border-bottom:1px solid rgba(255,0,128,.1);overflow-x:auto;flex-wrap:nowrap;}
-.stTabs [data-baseweb="tab"]{color:#2a2a2a!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
+.stTabs [data-baseweb="tab"]{color:#888!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
 .stTabs [aria-selected="true"]{color:#ff0080!important;border-bottom:2px solid #ff0080!important;}
 .chat-user{background:rgba(0,255,65,.03);border-left:3px solid #00ff41;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;}
 .chat-ai{background:rgba(255,0,128,.03);border-left:3px solid #ff0080;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;white-space:pre-wrap;}
-.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#333;}
+.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#888;}
 .key-point{background:rgba(255,215,0,.04);border:1px solid rgba(255,215,0,.12);border-radius:6px;padding:5px 10px;margin:2px 0;font-size:.8em;color:#ffd700;}
 .pill-on{background:rgba(0,30,8,.9);color:#00ff41;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(0,255,65,.18);}
 .pill-off{background:rgba(30,0,0,.9);color:#ff4444;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(255,68,68,.18);}
@@ -768,6 +777,17 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 🔗 Repo Completion List")
+        repos = jload(REPOSF, ["onafterwards", "origami.au"])
+        new_repo = st.text_input("Add repo:", placeholder="repo-name", key="new_repo_input")
+        if st.button("➕ Add Repo", key="add_repo_btn", use_container_width=True):
+            if new_repo and new_repo not in repos:
+                repos.append(new_repo)
+                jsave(REPOSF, repos)
+                st.rerun()
+        for r in repos:
+            st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='font-size:.82em;'>🔗 {r}</span></div>", unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
