@@ -4,7 +4,7 @@ AI Business Command Dashboard · ArmourVault.au
 LM Studio (Llama-3.2) → Ollama → DeepSeek → OpenAI
 """
 import streamlit as st
-import json, os, re, time, socket
+import json, os, re, time, socket, html
 from datetime import datetime
 from pathlib import Path
 
@@ -43,6 +43,7 @@ AVF     = DATA/"avatars.json"
 LF      = DATA/"leads.json"
 CF      = DATA/"chat.json"
 TASKF   = DATA/"tasksheet.json"
+REPOSF  = DATA/"repos.json"
 WINSF   = DATA/"wins.json"
 CLIF    = DATA/"clients.json"
 IDEAF   = DATA/"ideas.json"
@@ -55,6 +56,7 @@ IDEAS_FILE = DATA/"ideas.json"
 REVENUE_FILE = DATA/"revenue.json"
 TASKS_FILE = DATA/"tasks.json"
 SETTINGS_FILE = DATA/"settings.json"
+PRODUCTS_FILE = DATA/"products.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,6 +524,7 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
+             (REPOSF, ["onafterwards", "origami.au"]),
              (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
     if not f.exists(): jsave(f, d)
 
@@ -619,6 +622,7 @@ if not st.session_state.authenticated:
 
 # ── Load data ─────────────────────────────────────────────────────────────────
 S           = jload(SF, DEFAULT_SETTINGS)
+repositories = jload(REPOSF, ["onafterwards", "origami.au"])
 products    = jload(PF, DEFAULT_PRODUCTS)
 revenue     = jload(RF, [])
 tasks       = jload(TF, [])
@@ -767,6 +771,20 @@ with tabs[0]:
                 jsave(WINSF, wins); st.success("Win logged! 🏆")
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
+                        unsafe_allow_html=True)
+
+        st.markdown("### 🔗 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="repo-name", key="new_repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip():
+                repositories.append(new_repo.strip())
+                jsave(REPOSF, repositories)
+                st.success(f"Repo {new_repo} added! 🔗")
+                st.rerun()
+
+        for repo in reversed(repositories):
+            safe_repo = html.escape(repo)
+            st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='color:#00bfff;'>🔗</span> <span style='font-size:.82em;'>{safe_repo}</span></div>",
                         unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
