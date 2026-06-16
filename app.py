@@ -32,12 +32,21 @@ try:
     from streamlit_autorefresh import st_autorefresh
     AUTOREFRESH_LIB = True
 except ImportError:
-    AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
+    AUTOREFRESH_LIB = False
+
+try:
+    from agent_bridge import run_agent
+except ImportError:
+    run_agent = lambda x: {"success": False, "output": None, "error": "Bridge not found"}
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
 DATA    = Path("data"); DATA.mkdir(exist_ok=True)
 AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
 SF      = DATA/"settings.json"
 PF      = DATA/"products.json"
 RF      = DATA/"revenue.json"
+REPOSF  = DATA/"repos.json"
+PRODUCTS_FILE = PF
 TF      = DATA/"tasks.json"
 AVF     = DATA/"avatars.json"
 LF      = DATA/"leads.json"
@@ -522,7 +531,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -768,6 +778,21 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📌 Repo Completion List")
+        repos = jload(REPOSF, ["origami.au"])
+        if "origami.au" not in repos:
+            repos.append("origami.au"); jsave(REPOSF, repos)
+        new_repo = st.text_input("Add repo:", placeholder="e.g. origami.au", key="new_repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo.strip() not in repos:
+                repos.append(new_repo.strip()); jsave(REPOSF, repos); st.rerun()
+        for i, r in enumerate(repos):
+            c_rep, c_del = st.columns([5, 1])
+            with c_rep: st.markdown(f"<div class='key-point' style='margin:2px 0;'>{r}</div>", unsafe_allow_html=True)
+            with c_del:
+                if st.button("✕", key=f"del_repo_{i}", help="Delete repo"):
+                    repos.pop(i); jsave(REPOSF, repos); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
