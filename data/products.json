@@ -1,34 +1,106 @@
 [
   {
-    "name": "Email Assassin",
-    "price": 97,
-    "billing": "month",
-    "status": "Live",
-    "customers": 12,
-    "mrr": 1164
-  },
-  {
-    "name": "Lead Generator",
-    "price": 697,
-    "billing": "month",
-    "status": "Live",
-    "customers": 3,
-    "mrr": 2091
-  },
-  {
-    "name": "Magic Mike Builder",
-    "price": 2997,
-    "billing": "once",
-    "status": "Ready",
-    "customers": 0,
-    "mrr": 0
-  },
-  {
-    "name": "Podcast Generator",
+    "name": "Email Assassin Pro",
     "price": 297,
-    "billing": "month",
-    "status": "Beta",
-    "customers": 1,
-    "mrr": 297
+    "mrr": 0,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 85
+  },
+  {
+    "name": "AI Avatar Builder",
+    "price": 497,
+    "mrr": 0,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 70
+  },
+  {
+    "name": "TradieTech Suite",
+    "price": 197,
+    "mrr": 0,
+    "status": "Pre-Launch",
+    "customers": 0,
+    "checklist": 60
+  },
+  {
+    "name": "Cyber Shield Basic",
+    "price": 14950,
+    "mrr": 1000,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 90
+  },
+  {
+    "name": "Cyber Shield Pro",
+    "price": 24950,
+    "mrr": 1500,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 90
+  },
+  {
+    "name": "Cyber Shield Enterprise",
+    "price": 39950,
+    "mrr": 2000,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 90
+  },
+  {
+    "name": "AI Content Machine",
+    "price": 197,
+    "mrr": 0,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 80
+  },
+  {
+    "name": "Lead Sniper",
+    "price": 147,
+    "mrr": 0,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 75
+  },
+  {
+    "name": "Social Command Pro",
+    "price": 247,
+    "mrr": 0,
+    "status": "Active",
+    "customers": 0,
+    "checklist": 65
+  },
+  {
+    "name": "Podcast Empire Kit",
+    "price": 397,
+    "mrr": 0,
+    "status": "Pre-Launch",
+    "customers": 0,
+    "checklist": 50
+  },
+  {
+    "name": "Dashboard Builder Kit",
+    "price": 2500,
+    "mrr": 0,
+    "status": "Pre-Launch",
+    "customers": 0,
+    "checklist": 40
+  },
+  {
+    "name": "Autonomous Agent Crew",
+    "price": 497,
+    "mrr": 0,
+    "status": "Development",
+    "customers": 0,
+    "checklist": 30
+  },
+  {
+    "name": "Magic Mike Avatar System",
+    "price": 997,
+    "mrr": 0,
+    "status": "Pre-Launch",
+    "customers": 0,
+    "checklist": 55
   }
 ]
