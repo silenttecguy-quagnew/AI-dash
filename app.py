@@ -7,9 +7,11 @@ import streamlit as st
 import json, os, re, time, socket
 from datetime import datetime
 from pathlib import Path
+from agent_bridge import run_agent
 
 try:
-    import openai; OPENAI_LIB = True
+    import openai
+    OPENAI_LIB = True
 except ImportError:
     OPENAI_LIB = False
 
@@ -33,8 +35,10 @@ try:
     AUTOREFRESH_LIB = True
 except ImportError:
     AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
-DATA    = Path("data"); DATA.mkdir(exist_ok=True)
-AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
+DATA    = Path("data")
+DATA.mkdir(exist_ok=True)
+AVDIR   = DATA/"avatars_folder"
+AVDIR.mkdir(exist_ok=True)
 SF      = DATA/"settings.json"
 PF      = DATA/"products.json"
 RF      = DATA/"revenue.json"
@@ -48,13 +52,16 @@ CLIF    = DATA/"clients.json"
 IDEAF   = DATA/"ideas.json"
 DREAMF  = DATA/"dreambuilds.json"
 SECF    = DATA/"security.json"
-DRAFTF  = DATA/"drafts.json"
+DRAFTF         = DATA/"drafts.json"
+REPOSF         = DATA/"repos.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+LEADS_FILE     = DATA/"leads.json"
+IDEAS_FILE     = DATA/"ideas.json"
+REVENUE_FILE   = DATA/"revenue.json"
+TASKS_FILE     = DATA/"tasks.json"
+SETTINGS_FILE  = DATA/"settings.json"
+REPOS_FILE     = REPOSF
+PRODUCTS_FILE  = PF
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +529,9 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au", "onafterwards"]),
+             (DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -610,7 +619,8 @@ if not st.session_state.authenticated:
                            label_visibility="collapsed")
         if st.button("⚡ ACCESS DASHBOARD", use_container_width=True, type="primary"):
             if pw == DASH_PASSWORD:
-                st.session_state.authenticated = True; st.rerun()
+                st.session_state.authenticated = True
+                st.rerun()
             else:
                 st.error("Incorrect access code.")
         st.markdown("<p style='text-align:center;color:#111;font-size:.68em;margin-top:10px;'>ArmourVault.au · v4.0 · Authorised Access Only</p>",
@@ -632,6 +642,7 @@ ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
+repos       = jload(REPOS_FILE, ["origami.au", "onafterwards"])
 
 # Restore drafts to session state if not already set
 if "tb_goal_draft" not in st.session_state or not st.session_state.tb_goal_draft:
@@ -764,10 +775,30 @@ with tabs[0]:
         if st.button("+ Log Win", key="addwin"):
             if new_win.strip():
                 wins.append({"win":new_win,"date":now.strftime("%Y-%m-%d")})
-                jsave(WINSF, wins); st.success("Win logged! 🏆")
+                jsave(WINSF, wins)
+                st.success("Win logged! 🏆")
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📋 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="github.com/user/repo", key="repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo not in repos:
+                repos.append(new_repo.strip())
+                jsave(REPOS_FILE, repos)
+                st.success(f"Repo added: {new_repo}")
+                st.rerun()
+
+        for r in reversed(repos):
+            rc_1, rc_2 = st.columns([9, 1])
+            with rc_1:
+                st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='font-size:.82em;'>{r}</span></div>", unsafe_allow_html=True)
+            with rc_2:
+                if st.button("✕", key=f"del_repo_{r}", help="Delete repo"):
+                    repos.remove(r)
+                    jsave(REPOS_FILE, repos)
+                    st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
@@ -784,7 +815,8 @@ with tabs[1]:
         st.markdown(f"<span class='pill-pink'>💬 {len(chat)} messages</span>", unsafe_allow_html=True)
     with ce3:
         if st.button("🗑️ Clear Chat", key="clearchat"):
-            jsave(CF, []); st.rerun()
+            jsave(CF, [])
+            st.rerun()
 
     # Saved key points
     if st.session_state.saved_points:
@@ -793,8 +825,9 @@ with tabs[1]:
             cp, cd = st.columns([10, 1])
             with cp: st.markdown(f"<div class='key-point'>📌 {pt}</div>", unsafe_allow_html=True)
             with cd:
-                if st.button("✕", key=f"delpt_{i}"):
-                    st.session_state.saved_points.pop(i); st.rerun()
+                if st.button("✕", key=f"delpt_{i}", help="Delete point"):
+                    st.session_state.saved_points.pop(i)
+                    st.rerun()
         st.markdown("---")
 
     # Rolling chat history
@@ -821,9 +854,10 @@ with tabs[1]:
                         kc, ks = st.columns([9,1])
                         with kc: st.markdown(f"<div class='key-point'>{pt}</div>", unsafe_allow_html=True)
                         with ks:
-                            if st.button("📌", key=f"save_{i}_{pt[:8]}"):
+                            if st.button("📌", key=f"save_{i}_{pt[:8]}", help="Save point"):
                                 if pt not in st.session_state.saved_points:
-                                    st.session_state.saved_points.append(pt); st.rerun()
+                                    st.session_state.saved_points.append(pt)
+                                    st.rerun()
         elif role == "system":
             st.markdown(f"<div class='chat-sys'>{content}</div>", unsafe_allow_html=True)
 
@@ -874,7 +908,8 @@ Respond clearly and practically. Use markdown. Be direct and Australian in tone.
                 
                 # Increment counter to clear the text area on next run
                 st.session_state.chat_counter += 1
-                jsave(CF, chat); st.rerun()
+                jsave(CF, chat)
+                st.rerun()
     with cs2:
         if st.button("📋 Export Chat", use_container_width=True, key="chat_export"):
             txt = "\n\n".join([f"[{m.get('role','').upper()} {m.get('time','')}]\n{m.get('content','')}" for m in chat])
@@ -964,7 +999,8 @@ with tabs[2]:
             send_telegram(f"✅ Tasklet Done: {goal[:80]}")
             st.rerun()
         else:
-            tasks[-1]["status"] = "Queued"; jsave(TF, tasks)
+            tasks[-1]["status"] = "Queued"
+            jsave(TF, tasks)
             st.warning("No AI engine available — task has been queued.")
 
     st.markdown("---")
@@ -987,7 +1023,7 @@ with tabs[2]:
                     st.markdown(f"<span style='font-size:.83em;color:#444;'>▸ {dt}</span>", unsafe_allow_html=True)
                 with dr:
                     bk = f"run_{aname}_{dt}".replace(" ","_")[:55]
-                    if st.button("▶", key=bk):
+                    if st.button("▶", key=bk, help="Run task"):
                         clean = aname.split(" ",1)[1] if " " in aname else aname
                         asys  = next((a["system"] for a in AGENTS if a["name"]==clean), AGENTS[0]["system"])
                         with st.spinner("Running..."):
@@ -1009,6 +1045,22 @@ with tabs[2]:
             if t.get("result"):
                 with st.expander("View result"):
                     st.text(t["result"])
+
+    st.markdown("---")
+    st.header("Agent Control Panel")
+    task_acp = st.text_input("Enter a task for the agent", key="acp_task")
+    if st.button("Run Agent", key="acp_run"):
+        with st.spinner("Agent is working..."):
+            result_acp = run_agent(task_acp)
+        if result_acp["success"]:
+            st.success("Agent completed the task")
+        else:
+            st.error("Agent failed")
+        st.subheader("Output")
+        st.code(result_acp["output"] or "No output")
+        if result_acp["error"]:
+            st.subheader("Errors")
+            st.code(result_acp["error"])
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 3 — AVATAR BUILDER (full pipeline + folder)
@@ -1180,7 +1232,8 @@ Week 1-4 with specific post ideas per day for each platform
                 with afd2:
                     if st.button("🗑️ Delete", key=f"del_av_{av['id']}"):
                         avatars = [a for a in avatars if a["id"] != av["id"]]
-                        jsave(AVF, avatars); st.rerun()
+                        jsave(AVF, avatars)
+                        st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 4 — SOCIAL COMMAND CENTRE
@@ -1459,7 +1512,8 @@ with tabs[5]:
                 cl_next   = st.text_input("Next action:", key="cl_next")
             if st.form_submit_button("➕ Add Client", use_container_width=True):
                 cl_data.append({"name":cl_name,"type":cl_type,"tier":cl_tier,"monthly":cl_monthly,"status":cl_status,"next":cl_next,"date":now.strftime("%Y-%m-%d")})
-                jsave(CLIF, cl_data); st.rerun()
+                jsave(CLIF, cl_data)
+                st.rerun()
         if cl_data:
             total_mrr = sum(c.get("monthly",0) for c in cl_data if c.get("status")=="Active")
             st.markdown(f"<span class='pill-ai'>Active MRR from Security Clients: ${total_mrr:,}/mo</span>", unsafe_allow_html=True)
@@ -1913,7 +1967,8 @@ with tabs[7]:
                 l_notes    = st.text_input("Notes:", key="l_notes")
             if st.form_submit_button("➕ Add Lead", use_container_width=True):
                 leads.append({"name":l_name,"email":l_email,"phone":l_phone,"industry":l_industry,"status":l_status,"notes":l_notes,"date":now.strftime("%Y-%m-%d")})
-                jsave(LEADS_FILE, leads); st.rerun()
+                jsave(LEADS_FILE, leads)
+                st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 8 — IDEAS NOTEPAD
@@ -1934,7 +1989,8 @@ with tabs[8]:
             i_pri  = st.selectbox("Priority:", ["🔥 High","⚡ Medium","💡 Low","🚀 Build Next"], key="i_pri")
         if st.form_submit_button("💡 Add Idea", use_container_width=True):
             ideas.append({"id":len(ideas)+1,"idea":i_idea,"category":i_cat,"priority":i_pri,"votes":0,"status":"New","date":now.strftime("%Y-%m-%d"),"ai_eval":""})
-            jsave(IDEAS_FILE, ideas); st.rerun()
+            jsave(IDEAS_FILE, ideas)
+            st.rerun()
 
     if ideas:
         # Sort by priority then votes
@@ -1951,7 +2007,8 @@ with tabs[8]:
                 with ic2:
                     if st.button("👍 Vote", key=f"vote_{idea['id']}"):
                         idea["votes"] = idea.get("votes",0) + 1
-                        jsave(IDEAS_FILE, ideas); st.rerun()
+                        jsave(IDEAS_FILE, ideas)
+                        st.rerun()
                 with ic3:
                     if st.button("🤖 Evaluate", key=f"eval_{idea['id']}"):
                         p = f"Evaluate this business idea in 2 sentences — is it worth building? What's the revenue potential? Idea: {idea['idea']}"
@@ -1959,11 +2016,13 @@ with tabs[8]:
                             ev, _ = ai_call(p, max_tokens=150)
                         if ev:
                             idea["ai_eval"] = ev
-                            jsave(IDEAS_FILE, ideas); st.rerun()
+                            jsave(IDEAS_FILE, ideas)
+                            st.rerun()
                 with ic4:
                     if st.button("🗑️ Delete", key=f"del_idea_{idea['id']}"):
                         ideas = [i for i in ideas if i["id"] != idea["id"]]
-                        jsave(IDEAS_FILE, ideas); st.rerun()
+                        jsave(IDEAS_FILE, ideas)
+                        st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 9 — DREAM BUILD ENQUIRY
@@ -2096,7 +2155,8 @@ with tabs[11]:
             r_notes  = st.text_input("Notes:", key="r_notes")
         if st.form_submit_button("💰 Log Revenue", use_container_width=True):
             revenue_data.append({"source":r_source,"amount":r_amount,"type":r_type,"product":r_product,"notes":r_notes,"date":now.strftime("%Y-%m-%d")})
-            jsave(REVENUE_FILE, revenue_data); st.rerun()
+            jsave(REVENUE_FILE, revenue_data)
+            st.rerun()
 
     if revenue_data:
         import plotly.express as px
@@ -2212,7 +2272,8 @@ with tabs[12]:
                 w_cat  = st.selectbox("Category:", ["Revenue","Client","Product","Marketing","Personal","Team"], key="w_cat")
             if st.form_submit_button("🏆 Log Win", use_container_width=True):
                 wins.append({"win":w_win,"value":w_value,"category":w_cat,"date":now.strftime("%Y-%m-%d")})
-                jsave(WINSF, wins); st.rerun()
+                jsave(WINSF, wins)
+                st.rerun()
         if wins:
             for w in reversed(wins[-10:]):
                 st.markdown(f"<div class='card' style='padding:8px 12px;margin:4px 0;'><span style='color:#39ff14;'>🏆</span> <b>{w.get('win','')}</b> <span style='color:#888;font-size:.8em;'>— {w.get('value','')} · {w.get('date','')}</span></div>",
@@ -2276,7 +2337,8 @@ with tabs[13]:
                 t_cat    = st.selectbox("Category:", ["Revenue","Content","Email","Lead","Product","Admin","Security","Social"], key="t_cat")
             if st.form_submit_button("➕ Add Task", use_container_width=True):
                 tasks.append({"id":len(tasks)+1,"task":t_task,"agent":t_agent,"priority":t_priority,"due":t_due,"category":t_cat,"done":False,"date":now.strftime("%Y-%m-%d")})
-                jsave(TASKS_FILE, tasks); st.rerun()
+                jsave(TASKS_FILE, tasks)
+                st.rerun()
 
     with tc2:
         total_tasks = len(tasks)
@@ -2303,12 +2365,15 @@ with tabs[13]:
                 st.markdown(f"<div style='padding:6px 10px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:3px solid #ff006e;margin:3px 0;'>{t.get('priority','')} <b>{t.get('task','')}</b> <span style='color:#888;font-size:.8em;'>→ {t.get('agent','')} · {t.get('due','')}</span></div>",
                             unsafe_allow_html=True)
             with tc_b:
-                if st.button("✅", key=f"done_t_{t['id']}"):
-                    t["done"] = True; jsave(TASKS_FILE, tasks); st.rerun()
+                if st.button("✅", key=f"done_t_{t['id']}", help="Mark as complete"):
+                    t["done"] = True
+                    jsave(TASKS_FILE, tasks)
+                    st.rerun()
             with tc_c:
-                if st.button("🗑️", key=f"del_t_{t['id']}"):
+                if st.button("🗑️", key=f"del_t_{t['id']}", help="Delete task"):
                     tasks = [x for x in tasks if x["id"] != t["id"]]
-                    jsave(TASKS_FILE, tasks); st.rerun()
+                    jsave(TASKS_FILE, tasks)
+                    st.rerun()
 
     if done_tasks_list:
         with st.expander(f"✅ Completed ({len(done_tasks_list)})"):
@@ -2316,7 +2381,8 @@ with tabs[13]:
                 st.markdown(f"<span style='color:#39ff14;'>✅</span> <s style='color:#555;'>{t.get('task','')}</s>", unsafe_allow_html=True)
             if st.button("🗑️ Clear All Completed", key="clear_done"):
                 tasks = [t for t in tasks if not t.get("done")]
-                jsave(TASKS_FILE, tasks); st.rerun()
+                jsave(TASKS_FILE, tasks)
+                st.rerun()
 
     ts_export = "\n".join([f"[{'✅' if t.get('done') else '⬜'}] {t.get('priority','')} {t.get('task','')} → {t.get('agent','')} · Due: {t.get('due','')}" for t in tasks])
     st.download_button("⬇ Export Task Sheet", ts_export, f"tasks_{now.strftime('%Y%m%d')}.txt", key="dl_tasks")
@@ -2341,7 +2407,8 @@ with tabs[14]:
             new_did      = st.text_input("D-ID API key:", value=S.get("did_key",""), type="password", key="s_did")
         if st.button("💾 Save AI Settings", use_container_width=True, type="primary", key="save_ai"):
             S.update({"lm_studio_url":new_lm_url,"ollama_model":new_ollama_m,"deepseek_key":new_ds_key,"openai_key":new_oai_key,"heygen_key":new_heygen,"did_key":new_did})
-            jsave(SETTINGS_FILE, S); st.success("✅ AI settings saved")
+            jsave(SETTINGS_FILE, S)
+            st.success("✅ AI settings saved")
 
     with set_tabs[1]:
         st.markdown("### 🔔 Notifications")
@@ -2359,7 +2426,8 @@ with tabs[14]:
 </div>""", unsafe_allow_html=True)
         if st.button("💾 Save Notification Settings", use_container_width=True, type="primary", key="save_notif"):
             S.update({"telegram_token":new_tg_token,"telegram_chat_id":new_tg_chat})
-            jsave(SETTINGS_FILE, S); st.success("✅ Notification settings saved")
+            jsave(SETTINGS_FILE, S)
+            st.success("✅ Notification settings saved")
         if st.button("🔔 Test Telegram", key="test_tg"):
             if S.get("telegram_token") and S.get("telegram_chat_id"):
                 try:
@@ -2383,7 +2451,8 @@ with tabs[14]:
                 st.success("✅ Password updated")
             elif new_pw and new_pw != new_pw2:
                 st.error("Passwords don't match")
-            jsave(SETTINGS_FILE, S); st.success("✅ Display settings saved")
+            jsave(SETTINGS_FILE, S)
+            st.success("✅ Display settings saved")
 
     with set_tabs[3]:
         st.markdown("### 🔑 API Keys Reference")
@@ -2414,29 +2483,23 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {
+            "settings": S,
+            "tasks": jload(TASKS_FILE, []),
+            "leads": jload(LEADS_FILE, []),
+            "revenue": jload(REVENUE_FILE, []),
+            "avatars": jload(AVF, []),
+            "ideas": jload(IDEAS_FILE, []),
+            "enquiries": jload(ENQUIRIES_FILE, []),
+            "repos": jload(REPOS_FILE, []),
+            "products": jload(PRODUCTS_FILE, [])
+        }
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
-            jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
+            jsave(TASKS_FILE, [])
+            st.success("Tasks cleared")
+            st.rerun()
         if st.button("🗑️ Clear Chat History", key="clear_chat"):
-            st.session_state["chat_history"] = []; st.success("Chat cleared")
-st.header("Agent Control Panel")
-
-task = st.text_input("Enter a task for the agent")
-
-if st.button("Run Agent"):
-    with st.spinner("Agent is working..."):
-        result = run_agent(task)
-
-    if result["success"]:
-        st.success("Agent completed the task")
-    else:
-        st.error("Agent failed")
-
-    st.subheader("Output")
-    st.code(result["output"] or "No output")
-
-    if result["error"]:
-        st.subheader("Errors")
-        st.code(result["error"])
+            st.session_state["chat_history"] = []
+            st.success("Chat cleared")
