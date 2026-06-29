@@ -32,29 +32,34 @@ try:
     from streamlit_autorefresh import st_autorefresh
     AUTOREFRESH_LIB = True
 except ImportError:
-    AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
-DATA    = Path("data"); DATA.mkdir(exist_ok=True)
-AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
-SF      = DATA/"settings.json"
-PF      = DATA/"products.json"
-RF      = DATA/"revenue.json"
-TF      = DATA/"tasks.json"
-AVF     = DATA/"avatars.json"
-LF      = DATA/"leads.json"
-CF      = DATA/"chat.json"
-TASKF   = DATA/"tasksheet.json"
-WINSF   = DATA/"wins.json"
-CLIF    = DATA/"clients.json"
-IDEAF   = DATA/"ideas.json"
-DREAMF  = DATA/"dreambuilds.json"
-SECF    = DATA/"security.json"
-DRAFTF  = DATA/"drafts.json"
-ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+    AUTOREFRESH_LIB = False
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+DATA            = Path("data"); DATA.mkdir(exist_ok=True)
+AVDIR           = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
+SF              = DATA/"settings.json"
+PF              = DATA/"products.json"
+RF              = DATA/"revenue.json"
+TF              = DATA/"tasks.json"
+AVF             = DATA/"avatars.json"
+LF              = DATA/"leads.json"
+CF              = DATA/"chat.json"
+TASKF           = DATA/"tasksheet.json"
+WINSF           = DATA/"wins.json"
+CLIF            = DATA/"clients.json"
+IDEAF           = DATA/"ideas.json"
+DREAMF          = DATA/"dreambuilds.json"
+SECF            = DATA/"security.json"
+DRAFTF          = DATA/"drafts.json"
+REPOSF          = DATA/"repos.json"
+ENQUIRIES_FILE  = DATA/"enquiries.json"
+LEADS_FILE      = LF
+IDEAS_FILE      = IDEAF
+REVENUE_FILE    = RF
+TASKS_FILE      = TF
+SETTINGS_FILE   = SF
+REPOS_FILE      = REPOSF
+PRODUCTS_FILE   = PF
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +527,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au", "onafterwards"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -632,6 +638,11 @@ ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
+repos       = jload(REPOSF, ["origami.au", "onafterwards"])
+
+# Ensure specific repos are present
+for r in ["origami.au", "onafterwards"]:
+    if r not in repos: repos.append(r)
 
 # Restore drafts to session state if not already set
 if "tb_goal_draft" not in st.session_state or not st.session_state.tb_goal_draft:
@@ -768,6 +779,23 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📦 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="e.g. project-x", key="repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo.strip() not in repos:
+                repos.append(new_repo.strip())
+                jsave(REPOSF, repos); st.toast(f"Repo {new_repo} added! 📦"); time.sleep(0.5); st.rerun()
+
+        for ri, rname in enumerate(reversed(repos)):
+            rc1, rc2 = st.columns([10, 2])
+            with rc1:
+                st.markdown(f"<div class='card card-b' style='padding:7px 12px;'><span style='color:#00bfff;'>📦</span> <span style='font-size:.82em;'>{rname}</span></div>",
+                            unsafe_allow_html=True)
+            with rc2:
+                if st.button("✕", key=f"delrepo_{ri}", help="Delete repo"):
+                    repos.remove(rname)
+                    jsave(REPOSF, repos); st.toast(f"Repo {rname} removed"); time.sleep(0.5); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
@@ -2414,7 +2442,7 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[]),"repos":repos}
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
