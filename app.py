@@ -33,28 +33,32 @@ try:
     AUTOREFRESH_LIB = True
 except ImportError:
     AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
-DATA    = Path("data"); DATA.mkdir(exist_ok=True)
-AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
-SF      = DATA/"settings.json"
-PF      = DATA/"products.json"
-RF      = DATA/"revenue.json"
-TF      = DATA/"tasks.json"
-AVF     = DATA/"avatars.json"
-LF      = DATA/"leads.json"
-CF      = DATA/"chat.json"
-TASKF   = DATA/"tasksheet.json"
-WINSF   = DATA/"wins.json"
-CLIF    = DATA/"clients.json"
-IDEAF   = DATA/"ideas.json"
-DREAMF  = DATA/"dreambuilds.json"
-SECF    = DATA/"security.json"
-DRAFTF  = DATA/"drafts.json"
+DATA           = Path("data"); DATA.mkdir(exist_ok=True)
+AVDIR          = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
+SF             = DATA/"settings.json"
+PF             = DATA/"products.json"
+RF             = DATA/"revenue.json"
+TF             = DATA/"tasks.json"
+AVF            = DATA/"avatars.json"
+LF             = DATA/"leads.json"
+CF             = DATA/"chat.json"
+TASKF          = DATA/"tasksheet.json"
+WINSF          = DATA/"wins.json"
+CLIF           = DATA/"clients.json"
+IDEAF          = DATA/"ideas.json"
+DREAMF         = DATA/"dreambuilds.json"
+SECF           = DATA/"security.json"
+DRAFTF         = DATA/"drafts.json"
+REPOSF         = DATA/"repos.json"
+SETTINGS_FILE  = SF
+PRODUCTS_FILE  = PF
+REVENUE_FILE   = RF
+TASKS_FILE     = TF
+REPOS_FILE     = REPOSF
+CHAT_FILE      = CF
 ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+LEADS_FILE     = DATA/"leads.json"
+IDEAS_FILE     = DATA/"ideas.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +526,8 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au", "onafterwards"])]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -632,6 +637,14 @@ ideas       = jload(IDEAF, [])
 dreambuilds = jload(DREAMF, [])
 security_log= jload(SECF, [])
 drafts      = jload(DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})
+repos       = jload(REPOS_FILE, ["origami.au", "onafterwards"])
+
+# Ensure origami.au and onafterwards are in the list
+updated_repos = False
+for r in ["origami.au", "onafterwards"]:
+    if r not in repos:
+        repos.append(r); updated_repos = True
+if updated_repos: jsave(REPOS_FILE, repos)
 
 # Restore drafts to session state if not already set
 if "tb_goal_draft" not in st.session_state or not st.session_state.tb_goal_draft:
@@ -769,6 +782,23 @@ with tabs[0]:
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
 
+        st.markdown("### 📂 Repo Completion List")
+        with st.popover("➕ Add Repo", use_container_width=True):
+            new_repo = st.text_input("Repo name:", placeholder="my-new-project", key="new_repo_home")
+            if st.button("Confirm Add Repo", use_container_width=True):
+                if new_repo.strip() and new_repo not in repos:
+                    repos.append(new_repo.strip())
+                    jsave(REPOS_FILE, repos); st.toast(f"Repo {new_repo} added!"); time.sleep(0.5); st.rerun()
+
+        for r_name in repos:
+            rc_a, rc_b = st.columns([7, 1])
+            with rc_a:
+                st.markdown(f"<div class='card card-b' style='padding:8px 12px; margin:2px 0; font-size:.85em;'>📦 {r_name}</div>", unsafe_allow_html=True)
+            with rc_b:
+                if st.button("✕", key=f"del_repo_{r_name}", help="Delete repo"):
+                    repos.remove(r_name)
+                    jsave(REPOS_FILE, repos); st.toast(f"Repo {r_name} deleted!"); time.sleep(0.5); st.rerun()
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -793,7 +823,7 @@ with tabs[1]:
             cp, cd = st.columns([10, 1])
             with cp: st.markdown(f"<div class='key-point'>📌 {pt}</div>", unsafe_allow_html=True)
             with cd:
-                if st.button("✕", key=f"delpt_{i}"):
+                if st.button("✕", key=f"delpt_{i}", help="Delete point"):
                     st.session_state.saved_points.pop(i); st.rerun()
         st.markdown("---")
 
@@ -821,7 +851,7 @@ with tabs[1]:
                         kc, ks = st.columns([9,1])
                         with kc: st.markdown(f"<div class='key-point'>{pt}</div>", unsafe_allow_html=True)
                         with ks:
-                            if st.button("📌", key=f"save_{i}_{pt[:8]}"):
+                            if st.button("📌", key=f"save_{i}_{pt[:8]}", help="Save point"):
                                 if pt not in st.session_state.saved_points:
                                     st.session_state.saved_points.append(pt); st.rerun()
         elif role == "system":
@@ -987,7 +1017,7 @@ with tabs[2]:
                     st.markdown(f"<span style='font-size:.83em;color:#444;'>▸ {dt}</span>", unsafe_allow_html=True)
                 with dr:
                     bk = f"run_{aname}_{dt}".replace(" ","_")[:55]
-                    if st.button("▶", key=bk):
+                    if st.button("▶", key=bk, help="Run task"):
                         clean = aname.split(" ",1)[1] if " " in aname else aname
                         asys  = next((a["system"] for a in AGENTS if a["name"]==clean), AGENTS[0]["system"])
                         with st.spinner("Running..."):
@@ -2303,10 +2333,10 @@ with tabs[13]:
                 st.markdown(f"<div style='padding:6px 10px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:3px solid #ff006e;margin:3px 0;'>{t.get('priority','')} <b>{t.get('task','')}</b> <span style='color:#888;font-size:.8em;'>→ {t.get('agent','')} · {t.get('due','')}</span></div>",
                             unsafe_allow_html=True)
             with tc_b:
-                if st.button("✅", key=f"done_t_{t['id']}"):
+                if st.button("✅", key=f"done_t_{t['id']}", help="Mark as complete"):
                     t["done"] = True; jsave(TASKS_FILE, tasks); st.rerun()
             with tc_c:
-                if st.button("🗑️", key=f"del_t_{t['id']}"):
+                if st.button("🗑️", key=f"del_t_{t['id']}", help="Delete task"):
                     tasks = [x for x in tasks if x["id"] != t["id"]]
                     jsave(TASKS_FILE, tasks); st.rerun()
 
@@ -2414,13 +2444,13 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[]),"repos":repos,"products":products}
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
             jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
         if st.button("🗑️ Clear Chat History", key="clear_chat"):
-            st.session_state["chat_history"] = []; st.success("Chat cleared")
+            jsave(CHAT_FILE, []); st.toast("Chat history cleared"); time.sleep(0.5); st.rerun()
 st.header("Agent Control Panel")
 
 task = st.text_input("Enter a task for the agent")
