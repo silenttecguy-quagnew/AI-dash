@@ -7,6 +7,7 @@ import streamlit as st
 import json, os, re, time, socket
 from datetime import datetime
 from pathlib import Path
+from agent_bridge import run_agent
 
 try:
     import openai; OPENAI_LIB = True
@@ -32,29 +33,36 @@ try:
     from streamlit_autorefresh import st_autorefresh
     AUTOREFRESH_LIB = True
 except ImportError:
-    AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
-DATA    = Path("data"); DATA.mkdir(exist_ok=True)
-AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
-SF      = DATA/"settings.json"
-PF      = DATA/"products.json"
-RF      = DATA/"revenue.json"
-TF      = DATA/"tasks.json"
-AVF     = DATA/"avatars.json"
-LF      = DATA/"leads.json"
-CF      = DATA/"chat.json"
-TASKF   = DATA/"tasksheet.json"
-WINSF   = DATA/"wins.json"
-CLIF    = DATA/"clients.json"
-IDEAF   = DATA/"ideas.json"
-DREAMF  = DATA/"dreambuilds.json"
-SECF    = DATA/"security.json"
-DRAFTF  = DATA/"drafts.json"
-ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+    AUTOREFRESH_LIB = False
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+DATA            = Path("data"); DATA.mkdir(exist_ok=True)
+AVDIR           = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
+SF              = DATA/"settings.json"
+PF              = DATA/"products.json"
+RF              = DATA/"revenue.json"
+TF              = DATA/"tasks.json"
+REPOSF          = DATA/"repos.json"
+AVF             = DATA/"avatars.json"
+LF              = DATA/"leads.json"
+CF              = DATA/"chat.json"
+TASKF           = DATA/"tasksheet.json"
+WINSF           = DATA/"wins.json"
+CLIF            = DATA/"clients.json"
+IDEAF           = DATA/"ideas.json"
+DREAMF          = DATA/"dreambuilds.json"
+SECF            = DATA/"security.json"
+DRAFTF          = DATA/"drafts.json"
+
+SETTINGS_FILE   = SF
+PRODUCTS_FILE   = PF
+REVENUE_FILE    = RF
+TASKS_FILE      = TF
+REPOS_FILE      = REPOSF
+CHAT_FILE       = CF
+LEADS_FILE      = LF
+IDEAS_FILE      = IDEAF
+ENQUIRIES_FILE  = DATA/"enquiries.json"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -522,7 +530,9 @@ DRIP_SEQUENCES = {
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
              (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (REPOSF, ["origami.au", "onafterwards"]),
+             (DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -546,18 +556,18 @@ html,body,[class*="css"]{background:#000!important;color:#e0e0e0!important;}
 .card-y{border-left:3px solid #ffd700;box-shadow:0 4px 24px rgba(0,0,0,.4),-2px 0 12px rgba(255,215,0,.06);}
 .card-o{border-left:3px solid #ff6600;}
 [data-testid="stMetricValue"]{color:#00ff41!important;font-weight:800!important;font-size:1.5em!important;}
-[data-testid="stMetricLabel"]{color:#333!important;font-size:.75em!important;letter-spacing:.5px;}
+[data-testid="stMetricLabel"]{color:#888!important;font-size:.75em!important;letter-spacing:.5px;}
 .stButton>button{background:rgba(255,0,128,.08)!important;color:#ff0080!important;border:1px solid rgba(255,0,128,.2)!important;border-radius:8px!important;font-weight:600!important;font-size:.82em!important;transition:all .2s!important;}
 .stButton>button:hover{background:rgba(255,0,128,.16)!important;border-color:rgba(255,0,128,.4)!important;}
 .stButton>button[kind="primary"]{background:linear-gradient(135deg,rgba(255,0,128,.18),rgba(0,255,65,.08))!important;color:#fff!important;border-color:rgba(255,0,128,.35)!important;}
 .stTextInput>div>div>input,.stTextArea>div>div>textarea,.stSelectbox>div>div{background:rgba(8,8,8,0.95)!important;color:#e0e0e0!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:8px!important;}
 .stTextInput>div>div>input:focus,.stTextArea>div>div>textarea:focus{border-color:rgba(255,0,128,.35)!important;}
 .stTabs [data-baseweb="tab-list"]{background:rgba(4,4,4,0.98);border-bottom:1px solid rgba(255,0,128,.1);overflow-x:auto;flex-wrap:nowrap;}
-.stTabs [data-baseweb="tab"]{color:#2a2a2a!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
+.stTabs [data-baseweb="tab"]{color:#888!important;font-size:.73em!important;font-weight:600!important;white-space:nowrap;padding:8px 10px!important;}
 .stTabs [aria-selected="true"]{color:#ff0080!important;border-bottom:2px solid #ff0080!important;}
 .chat-user{background:rgba(0,255,65,.03);border-left:3px solid #00ff41;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;}
 .chat-ai{background:rgba(255,0,128,.03);border-left:3px solid #ff0080;padding:14px 18px;border-radius:10px;margin:6px 0;line-height:1.7;white-space:pre-wrap;}
-.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#333;}
+.chat-sys{background:rgba(0,191,255,.03);border-left:3px solid #00bfff;padding:8px 14px;border-radius:8px;margin:3px 0;font-size:.78em;color:#888;}
 .key-point{background:rgba(255,215,0,.04);border:1px solid rgba(255,215,0,.12);border-radius:6px;padding:5px 10px;margin:2px 0;font-size:.8em;color:#ffd700;}
 .pill-on{background:rgba(0,30,8,.9);color:#00ff41;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(0,255,65,.18);}
 .pill-off{background:rgba(30,0,0,.9);color:#ff4444;padding:3px 10px;border-radius:20px;font-size:.7em;font-weight:700;display:inline-block;border:1px solid rgba(255,68,68,.18);}
@@ -602,7 +612,7 @@ if not st.session_state.authenticated:
       box-shadow:0 0 60px rgba(255,0,128,.1),0 0 120px rgba(0,255,65,.04);'>
       <h1 style='text-align:center;margin:0 0 2px;font-size:1.7em;letter-spacing:-1px;color:#fff;'>⚡ ARTIFICIAL</h1>
       <h1 style='text-align:center;margin:0 0 8px;font-size:1.7em;letter-spacing:-1px;color:#00ff41;'>&amp; INTELLIGENT</h1>
-      <p style='text-align:center;color:#222;font-size:.72em;letter-spacing:3px;margin-bottom:28px;'>COMMAND DASHBOARD · ARMOURVAULT.AU</p>
+      <p style='text-align:center;color:#888;font-size:.72em;letter-spacing:3px;margin-bottom:28px;'>COMMAND DASHBOARD · ARMOURVAULT.AU</p>
     </div>""", unsafe_allow_html=True)
     cl, cm, cr = st.columns([1,1.3,1])
     with cm:
@@ -613,7 +623,7 @@ if not st.session_state.authenticated:
                 st.session_state.authenticated = True; st.rerun()
             else:
                 st.error("Incorrect access code.")
-        st.markdown("<p style='text-align:center;color:#111;font-size:.68em;margin-top:10px;'>ArmourVault.au · v4.0 · Authorised Access Only</p>",
+        st.markdown("<p style='text-align:center;color:#888;font-size:.68em;margin-top:10px;'>ArmourVault.au · v4.0 · Authorised Access Only</p>",
                     unsafe_allow_html=True)
     st.stop()
 
@@ -622,6 +632,7 @@ S           = jload(SF, DEFAULT_SETTINGS)
 products    = jload(PF, DEFAULT_PRODUCTS)
 revenue     = jload(RF, [])
 tasks       = jload(TF, [])
+repos       = jload(REPOSF, ["origami.au", "onafterwards"])
 avatars     = jload(AVF, [])
 leads       = jload(LF, [])
 chat        = jload(CF, [])
@@ -672,12 +683,12 @@ st.markdown(f"""
   <div>
     <span style='font-size:1.25em;font-weight:900;letter-spacing:-1px;color:#fff;'>⚡ ARTIFICIAL</span>
     <span style='font-size:1.25em;font-weight:900;letter-spacing:-1px;color:#00ff41;'> & INTELLIGENT</span>
-    <span style='color:#1a1a1a;font-size:.65em;margin-left:8px;letter-spacing:2px;'>ARMOURVAULT.AU</span>
+    <span style='color:#888;font-size:.65em;margin-left:8px;letter-spacing:2px;'>ARMOURVAULT.AU</span>
   </div>
   <div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;'>
     <span style='color:#ff0080;font-size:.8em;font-weight:700;'>{now.strftime("%H:%M")}</span>
-    <span style='color:#222;font-size:.75em;'>{now.strftime("%a %d %b %Y")}</span>
-{f"<span style='color:#444;font-size:.75em;'>{weather_str}</span>" if weather_str else ""}
+    <span style='color:#888;font-size:.75em;'>{now.strftime("%a %d %b %Y")}</span>
+{f"<span style='color:#888;font-size:.75em;'>{weather_str}</span>" if weather_str else ""}
 {online_pill} {ai_pill}
   </div>
 </div>""", unsafe_allow_html=True)
@@ -741,10 +752,10 @@ with tabs[0]:
     with col2:
         st.markdown(f"""<div class='card card-p'>
 <div style='font-size:1.9em;font-weight:900;color:#ff0080;'>${total_mrr:,}</div>
-<div style='color:#222;font-size:.72em;letter-spacing:1px;'>MONTHLY RECURRING REVENUE</div>
+<div style='color:#888;font-size:.72em;letter-spacing:1px;'>MONTHLY RECURRING REVENUE</div>
 <hr>
 <div style='font-size:1.2em;font-weight:700;color:#00ff41;'>${total_arr:,}</div>
-<div style='color:#222;font-size:.68em;'>ANNUAL RUN RATE</div>
+<div style='color:#888;font-size:.68em;'>ANNUAL RUN RATE</div>
 </div>""", unsafe_allow_html=True)
 
         st.markdown("### 🎯 Revenue Milestones")
@@ -753,7 +764,7 @@ with tabs[0]:
             col = "#00ff41" if pct >= 100 else "#ff0080"
             st.markdown(f"""<div style='margin:3px 0;'>
 <div style='display:flex;justify-content:space-between;font-size:.72em;'>
-  <span style='color:#333;'>{label}</span><span style='color:{col};font-weight:700;'>{pct}%</span>
+  <span style='color:#888;'>{label}</span><span style='color:{col};font-weight:700;'>{pct}%</span>
 </div>
 <div style='background:rgba(255,255,255,.03);border-radius:3px;height:3px;margin-top:2px;'>
   <div style='background:{col};width:{pct}%;height:3px;border-radius:3px;'></div>
@@ -769,12 +780,28 @@ with tabs[0]:
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
 
+        st.markdown("### 🛠️ Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="repo-name", key="repo_home")
+        if st.button("+ Add Repo", key="addrepo"):
+            if new_repo.strip() and new_repo.strip() not in repos:
+                repos.append(new_repo.strip())
+                jsave(REPOSF, repos); st.success(f"Repo added! 🛠️"); st.rerun()
+
+        for r_idx, r_name in enumerate(repos):
+            rc_1, rc_2 = st.columns([10, 1])
+            with rc_1:
+                st.markdown(f"<div class='card card-b' style='padding:6px 12px; margin:2px 0;'><span style='font-size:.82em;'>📦 {r_name}</span></div>", unsafe_allow_html=True)
+            with rc_2:
+                if st.button("✕", key=f"del_repo_{r_idx}", help="Delete repo"):
+                    repos.pop(r_idx)
+                    jsave(REPOSF, repos); st.rerun()
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[1]:
     st.markdown("## 💬 AI Command Chat")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Context-aware — knows your MRR, products, leads, tasks. Talk naturally. Commands work inline.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Context-aware — knows your MRR, products, leads, tasks. Talk naturally. Commands work inline.</p>",
                 unsafe_allow_html=True)
 
     ce1, ce2, ce3 = st.columns(3)
@@ -895,7 +922,7 @@ with tabs[2]:
 
     st.markdown("---")
     st.markdown("### ⚡ Tasklet Builder")
-    st.markdown("<p style='font-size:.8em;color:#555;'>Define a structured task for an agent to execute. Be specific for best results.</p>", unsafe_allow_html=True)
+    st.markdown("<p style='font-size:.8em;color:#888;'>Define a structured task for an agent to execute. Be specific for best results.</p>", unsafe_allow_html=True)
     
     tb_c1, tb_c2 = st.columns([2,1])
     with tb_c1:
@@ -984,7 +1011,7 @@ with tabs[2]:
             for dt in dtasks:
                 dc, dr = st.columns([5,1])
                 with dc:
-                    st.markdown(f"<span style='font-size:.83em;color:#444;'>▸ {dt}</span>", unsafe_allow_html=True)
+                    st.markdown(f"<span style='font-size:.83em;color:#888;'>▸ {dt}</span>", unsafe_allow_html=True)
                 with dr:
                     bk = f"run_{aname}_{dt}".replace(" ","_")[:55]
                     if st.button("▶", key=bk):
@@ -1003,8 +1030,8 @@ with tabs[2]:
             st.markdown(f"""<div class='card' style='padding:9px 14px;'>
 <span style='color:{sc};font-weight:700;font-size:.72em;'>[{t.get("status","?")}]</span>
 <strong style='font-size:.82em;'> {t.get("agent","?")}</strong>
-<span style='font-size:.8em;color:#444;'> — {t.get("desc","")[:65]}</span>
-<span style='color:#111;float:right;font-size:.68em;'>{t.get("date","")} {t.get("time","")}</span>
+<span style='font-size:.8em;color:#888;'> — {t.get("desc","")[:65]}</span>
+<span style='color:#888;float:right;font-size:.68em;'>{t.get("date","")} {t.get("time","")}</span>
 </div>""", unsafe_allow_html=True)
             if t.get("result"):
                 with st.expander("View result"):
@@ -1015,7 +1042,7 @@ with tabs[2]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[3]:
     st.markdown("## 🎭 Autonomous Avatar Builder")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Drop in an idea → AI builds the complete persona, scripts, strategy, and launches the motion video.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Drop in an idea → AI builds the complete persona, scripts, strategy, and launches the motion video.</p>",
                 unsafe_allow_html=True)
 
     av1, av2 = st.columns([1.4, 1])
@@ -1105,7 +1132,7 @@ Week 1-4 with specific post ideas per day for each platform
 
     with av2:
         st.markdown("### 🎬 Motion Video Generator")
-        st.markdown("<p style='color:#333;font-size:.78em;'>Generate a talking motion avatar video from any script using HeyGen or D-ID.</p>",
+        st.markdown("<p style='color:#888;font-size:.78em;'>Generate a talking motion avatar video from any script using HeyGen or D-ID.</p>",
                     unsafe_allow_html=True)
 
         vid_platform = st.selectbox("Video Platform:", ["HeyGen","D-ID"], key="vid_plat")
@@ -1163,7 +1190,7 @@ Week 1-4 with specific post ideas per day for each platform
     st.markdown("---")
     st.markdown(f"### 📁 Avatar Folder ({len(avatars)} avatars)")
     if not avatars:
-        st.markdown("<p style='color:#222;'>No avatars built yet. Use the builder above to create your first one.</p>",
+        st.markdown("<p style='color:#888;'>No avatars built yet. Use the builder above to create your first one.</p>",
                     unsafe_allow_html=True)
     else:
         for av in reversed(avatars):
@@ -1187,7 +1214,7 @@ Week 1-4 with specific post ideas per day for each platform
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[4]:
     st.markdown("## 📱 Social Command Centre")
-    st.markdown("<p style='color:#333;font-size:.8em;'>One idea → ready-to-post content for all 6 platforms. Copy, paste, post. Done.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>One idea → ready-to-post content for all 6 platforms. Copy, paste, post. Done.</p>",
                 unsafe_allow_html=True)
 
     soc_tabs = st.tabs(["🚀 All Platforms","📘 Facebook","📸 Instagram","💼 LinkedIn","🎵 TikTok","▶️ YouTube","𝕏 X/Twitter","📩 DM Writer","📅 Content Calendar","🔍 Competitor Spy"])
@@ -1353,14 +1380,14 @@ Generate ready-to-post content for each platform:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[5]:
     st.markdown("## 🛡️ Security Operations Centre")
-    st.markdown("<p style='color:#333;font-size:.8em;'>ArmourVault.au — Cybersecurity tools, SOCI Act compliance, client reports, and the 3-tier quote system.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>ArmourVault.au — Cybersecurity tools, SOCI Act compliance, client reports, and the 3-tier quote system.</p>",
                 unsafe_allow_html=True)
 
     sec_tabs = st.tabs(["⚡ Quick Quote","📋 SOCI Compliance","📊 Client Report","🔒 Threat Advisor","📁 Client Tracker","💡 3yr 3mo Rule"])
 
     with sec_tabs[0]:
         st.markdown("### ⚡ 3-Tier Quick Quote Generator")
-        st.markdown("<p style='color:#333;font-size:.78em;'>Based on staff count + cameras. Instant quote, no back-and-forth.</p>",
+        st.markdown("<p style='color:#888;font-size:.78em;'>Based on staff count + cameras. Instant quote, no back-and-forth.</p>",
                     unsafe_allow_html=True)
         qc1, qc2, qc3 = st.columns(3)
         with qc1:
@@ -1889,7 +1916,7 @@ with tabs[7]:
 
     with ls_tabs[1]:
         if not leads:
-            st.markdown("<p style='color:#222;'>No leads yet. Add them manually or use the scraper.</p>", unsafe_allow_html=True)
+            st.markdown("<p style='color:#888;'>No leads yet. Add them manually or use the scraper.</p>", unsafe_allow_html=True)
         else:
             total_leads  = len(leads)
             hot_leads    = len([l for l in leads if l.get("status")=="Hot"])
@@ -1920,7 +1947,7 @@ with tabs[7]:
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[8]:
     st.markdown("## 💡 Ideas Notepad")
-    st.markdown("<p style='color:#333;font-size:.8em;'>Drop ideas here. Tag them, vote on them, flag the good ones for building. Your product roadmap starts here.</p>",
+    st.markdown("<p style='color:#888;font-size:.8em;'>Drop ideas here. Tag them, vote on them, flag the good ones for building. Your product roadmap starts here.</p>",
                 unsafe_allow_html=True)
 
     ideas = jload(IDEAS_FILE, [])
@@ -2313,7 +2340,7 @@ with tabs[13]:
     if done_tasks_list:
         with st.expander(f"✅ Completed ({len(done_tasks_list)})"):
             for t in done_tasks_list:
-                st.markdown(f"<span style='color:#39ff14;'>✅</span> <s style='color:#555;'>{t.get('task','')}</s>", unsafe_allow_html=True)
+                st.markdown(f"<span style='color:#39ff14;'>✅</span> <s style='color:#888;'>{t.get('task','')}</s>", unsafe_allow_html=True)
             if st.button("🗑️ Clear All Completed", key="clear_done"):
                 tasks = [t for t in tasks if not t.get("done")]
                 jsave(TASKS_FILE, tasks); st.rerun()
@@ -2414,13 +2441,33 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {
+            "settings": S,
+            "tasks": jload(TASKS_FILE, []),
+            "leads": jload(LEADS_FILE, []),
+            "revenue": jload(REVENUE_FILE, []),
+            "avatars": jload(AVF, []),
+            "ideas": jload(IDEAS_FILE, []),
+            "enquiries": jload(ENQUIRIES_FILE, []),
+            "repos": jload(REPOSF, []),
+            "products": jload(PF, [])
+        }
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
-        if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
-            jsave(TASKS_FILE, []); st.success("Tasks cleared"); st.rerun()
-        if st.button("🗑️ Clear Chat History", key="clear_chat"):
-            st.session_state["chat_history"] = []; st.success("Chat cleared")
+
+        c1, c2 = st.columns(2)
+        with c1:
+            with st.popover("🗑️ Clear All Tasks", use_container_width=True):
+                st.markdown("Confirm deletion of all tasks?")
+                if st.button("Confirm", key="conf_tasks"):
+                    jsave(TASKS_FILE, [])
+                    st.toast("Tasks cleared!"); time.sleep(0.5); st.rerun()
+        with c2:
+            with st.popover("🗑️ Clear Chat History", use_container_width=True):
+                st.markdown("Confirm deletion of chat history?")
+                if st.button("Confirm", key="conf_chat"):
+                    jsave(CHAT_FILE, [])
+                    st.toast("Chat history cleared!"); time.sleep(0.5); st.rerun()
 st.header("Agent Control Panel")
 
 task = st.text_input("Enter a task for the agent")
