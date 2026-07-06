@@ -35,26 +35,30 @@ except ImportError:
     AUTOREFRESH_LIB = False# ── Paths ─────────────────────────────────────────────────────────────────────
 DATA    = Path("data"); DATA.mkdir(exist_ok=True)
 AVDIR   = DATA/"avatars_folder"; AVDIR.mkdir(exist_ok=True)
-SF      = DATA/"settings.json"
-PF      = DATA/"products.json"
-RF      = DATA/"revenue.json"
-TF      = DATA/"tasks.json"
-AVF     = DATA/"avatars.json"
-LF      = DATA/"leads.json"
-CF      = DATA/"chat.json"
-TASKF   = DATA/"tasksheet.json"
-WINSF   = DATA/"wins.json"
-CLIF    = DATA/"clients.json"
-IDEAF   = DATA/"ideas.json"
-DREAMF  = DATA/"dreambuilds.json"
-SECF    = DATA/"security.json"
-DRAFTF  = DATA/"drafts.json"
+SF             = DATA/"settings.json"
+PF             = DATA/"products.json"
+RF             = DATA/"revenue.json"
+TF             = DATA/"tasks.json"
+AVF            = DATA/"avatars.json"
+LF             = DATA/"leads.json"
+CF             = DATA/"chat.json"
+REPOSF         = DATA/"repos.json"
+TASKF          = DATA/"tasksheet.json"
+WINSF          = DATA/"wins.json"
+CLIF           = DATA/"clients.json"
+IDEAF          = DATA/"ideas.json"
+DREAMF         = DATA/"dreambuilds.json"
+SECF           = DATA/"security.json"
+DRAFTF         = DATA/"drafts.json"
 ENQUIRIES_FILE = DATA/"enquiries.json"
-LEADS_FILE = DATA/"leads.json"
-IDEAS_FILE = DATA/"ideas.json"
-REVENUE_FILE = DATA/"revenue.json"
-TASKS_FILE = DATA/"tasks.json"
-SETTINGS_FILE = DATA/"settings.json"
+LEADS_FILE     = LF
+IDEAS_FILE     = IDEAF
+REVENUE_FILE   = RF
+TASKS_FILE     = TF
+SETTINGS_FILE  = SF
+PRODUCTS_FILE  = PF
+REPOS_FILE     = REPOSF
+CHAT_FILE      = CF
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def jload(p, d):
     try: return json.loads(p.read_text()) if p.exists() else d
@@ -521,8 +525,9 @@ DRIP_SEQUENCES = {
 
 for f, d in [(SF, DEFAULT_SETTINGS), (PF, DEFAULT_PRODUCTS),
              (RF, {"today":0,"history":[]}), (TF,[]), (AVF,[]),
-             (LF,[]), (CF,[]), (TASKF,[]), (WINSF,[]),
-             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[])]:
+             (LF,[]), (CF,[]), (REPOSF,["origami.au", "onafterwards"]), (TASKF,[]), (WINSF,[]),
+             (CLIF,[]), (IDEAF,[]), (DREAMF,[]), (SECF,[]),
+             (DRAFTF, {"tb_goal": "", "tb_context": "", "tb_vars": ""})]:
     if not f.exists(): jsave(f, d)
 
 # ── Page config ───────────────────────────────────────────────────────────────
@@ -625,6 +630,7 @@ tasks       = jload(TF, [])
 avatars     = jload(AVF, [])
 leads       = jload(LF, [])
 chat        = jload(CF, [])
+repos       = jload(REPOSF, ["origami.au", "onafterwards"])
 tasksheet   = jload(TASKF, [])
 wins        = jload(WINSF, [])
 clients     = jload(CLIF, [])
@@ -768,6 +774,20 @@ with tabs[0]:
         for w in reversed(wins[-4:]):
             st.markdown(f"<div class='card card-y' style='padding:7px 12px;'><span style='color:#ffd700;'>🏆</span> <span style='font-size:.82em;'>{w['win']}</span></div>",
                         unsafe_allow_html=True)
+
+        st.markdown("### 📁 Repo Completion List")
+        new_repo = st.text_input("Add repo:", placeholder="my-new-project", key="add_repo_home")
+        if st.button("+ Add Repo", key="btn_add_repo"):
+            if new_repo.strip() and new_repo not in repos:
+                repos.append(new_repo.strip())
+                jsave(REPOSF, repos); st.success(f"Added {new_repo} 🚀"); time.sleep(0.5); st.rerun()
+
+        for r in repos:
+            rc1, rc2 = st.columns([9, 1])
+            with rc1: st.markdown(f"<div class='key-point'>📦 {r}</div>", unsafe_allow_html=True)
+            with rc2:
+                if st.button("✕", key=f"del_repo_{r}", help="Delete repo"):
+                    repos.remove(r); jsave(REPOSF, repos); st.rerun()
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # TAB 1 — AI CHAT (rolling script, key points, saved highlights)
@@ -2414,7 +2434,7 @@ with tabs[14]:
         
         st.markdown("---")
         st.markdown("### 📤 Data Export")
-        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[])}
+        all_data = {"settings":S,"tasks":jload(TASKS_FILE,[]),"leads":jload(LEADS_FILE,[]),"revenue":jload(REVENUE_FILE,[]),"avatars":jload(AVF,[]),"ideas":jload(IDEAS_FILE,[]),"enquiries":jload(ENQUIRIES_FILE,[]),"repos":repos,"products":products}
         import json as _json
         st.download_button("⬇ Export All Data (JSON)", _json.dumps(all_data, indent=2, default=str), "ai_dashboard_backup.json", key="dl_all")
         if st.button("🗑️ Clear All Tasks", key="clear_tasks"):
